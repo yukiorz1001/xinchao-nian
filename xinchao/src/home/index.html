@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#11143a">
+<meta name="theme-color" content="#07081a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>沉渊 · 此刻</title>
 <style>
-:root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.16)}
+:root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.14)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{min-height:100%;background:#0b0c22;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
-body{background:radial-gradient(120% 70% at 50% 0%,#252c6a 0%,#161845 45%,#0b0c22 100%) fixed;overflow-x:hidden}
+html,body{min-height:100%;background:#07081a;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body{background:radial-gradient(120% 70% at 50% 0%,#1b2052 0%,#10122f 45%,#07081a 100%) fixed;overflow-x:hidden}
+html.tone-warm body{background:radial-gradient(120% 70% at 50% 0%,#33263a 0%,#1a1424 45%,#09070f 100%) fixed}
+html.tone-pink body{background:radial-gradient(120% 70% at 50% 0%,#34204a 0%,#1a1030 45%,#090614 100%) fixed}
+html.tone-red body{background:radial-gradient(120% 70% at 50% 0%,#36121e 0%,#1a0a12 45%,#080306 100%) fixed}
+html.tone-grey body{background:radial-gradient(120% 70% at 50% 0%,#232326 0%,#121214 45%,#050506 100%) fixed}
+html.tone-grey main,html.tone-grey #sheet{filter:grayscale(1)}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 main{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 50px)}
 [hidden]{display:none!important}
@@ -19,11 +24,11 @@ main{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:calc(env(
 .mood{text-align:center;margin-top:34px;font-size:30px;letter-spacing:.4em;text-indent:.4em;font-weight:300}
 .sub{text-align:center;margin-top:10px;font-size:13px;letter-spacing:.12em;color:var(--dim)}
 .orbit-wrap{position:relative;margin-top:22px;padding-top:58px}
-.corner{position:absolute;top:0;font-size:12px;letter-spacing:.2em;color:var(--faint);cursor:pointer;text-align:center}
+.corner{position:absolute;top:0;font-size:12px;letter-spacing:.2em;color:var(--faint);cursor:pointer;text-align:center;z-index:2}
 .corner.l{left:0}.corner.r{right:0}
 .corner svg{display:block;margin:0 auto 4px}
-#orbit{display:block;width:100%;height:auto;overflow:visible}
-svg text{font-family:inherit}
+#orbit{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;cursor:grab}
+svg text{font-family:inherit;pointer-events:none}
 .sec{display:flex;align-items:center;gap:12px;margin-top:36px;font-size:13px;letter-spacing:.25em;color:var(--dim)}
 .sec::after{content:"";flex:1;height:1px;background:var(--line);order:1}
 .sec .r,.sec .ranges{order:2}
@@ -38,28 +43,31 @@ svg text{font-family:inherit}
 .pick{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px}
 .pick b{font-weight:400;font-size:17px;letter-spacing:.1em}
 .pick small{color:var(--dim);font-size:13px;margin-left:8px}
-.card{margin-top:12px;border:1px solid rgba(200,190,255,.22);border-radius:16px;padding:15px 18px;background:rgba(30,30,80,.35);font-size:15px;line-height:1.7}
+.card{margin-top:12px;border:1px solid rgba(200,190,255,.22);border-radius:16px;padding:15px 18px;background:rgba(30,30,80,.3);font-size:15px;line-height:1.7}
 .thought{font-size:15px;line-height:1.7;padding:10px 0;border-bottom:1px solid var(--line)}
 .thought span{font-size:12px;color:var(--faint);letter-spacing:.15em;margin-right:10px}
 .empty{font-size:13px;color:var(--faint);letter-spacing:.12em;padding:14px 0}
-.dream{padding:16px 0;border-bottom:1px solid var(--line)}
+.dream{display:block;padding:16px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 .dh{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);letter-spacing:.12em}
 .tag{border:1px solid rgba(200,190,255,.25);border-radius:10px;padding:1px 8px;color:var(--dim)}
 .wake{font-size:16px;line-height:1.7;margin-top:8px}
-.gist{font-size:13px;line-height:1.7;color:var(--dim);margin-top:6px}
-.full{white-space:pre-wrap;font-size:14px;line-height:1.9;color:#d9d5ee;margin-top:12px}
-.more{font-size:12px;color:var(--faint);letter-spacing:.2em;margin-top:10px;cursor:pointer}
+.golink{display:block;text-align:right;font-size:13px;color:var(--dim);letter-spacing:.2em;margin-top:14px;text-decoration:none}
 .foot{text-align:center;font-size:12px;color:var(--faint);letter-spacing:.15em;margin-top:44px}
 .foot a{color:var(--dim);cursor:pointer}
 form{display:flex;gap:10px;margin:36px auto 0;max-width:320px}
 input{flex:1;background:rgba(30,30,80,.45);border:1px solid rgba(200,190,255,.25);border-radius:14px;color:var(--fg);font-size:16px;padding:11px 14px;outline:none}
 form button{background:rgba(120,110,200,.3);border:1px solid rgba(200,190,255,.35);border-radius:14px;color:var(--fg);font-size:15px;padding:0 18px;letter-spacing:.2em}
-#sheet{position:fixed;inset:0;background:rgba(5,6,20,.55);z-index:5;display:flex;align-items:flex-end;justify-content:center}
-.sheet-in{width:100%;max-width:480px;background:#181a48;border-top:1px solid rgba(200,190,255,.25);border-radius:22px 22px 0 0;padding:22px 24px calc(env(safe-area-inset-bottom) + 28px)}
+#sheet{position:fixed;inset:0;background:rgba(3,4,14,.6);z-index:5;display:flex;align-items:flex-end;justify-content:center}
+.sheet-in{width:100%;max-width:480px;background:#12143a;border-top:1px solid rgba(200,190,255,.22);border-radius:22px 22px 0 0;padding:22px 24px calc(env(safe-area-inset-bottom) + 28px)}
 .sh-t{font-size:15px;letter-spacing:.3em;color:var(--dim);margin-bottom:12px}
-.row{display:flex;justify-content:space-between;font-size:15px;padding:9px 0 5px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:15px;padding:9px 0 5px}
 .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#8f9cff,#f5c6dc)}
+.sw{position:relative;width:46px;height:26px;border-radius:13px;background:rgba(255,255,255,.12);border:1px solid rgba(200,190,255,.25);cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#cfcaf0;transition:left .2s}
+.sw.on{background:rgba(170,150,255,.55)}
+.sw.on::after{left:22px;background:#fff}
+.swnote{font-size:12px;color:var(--faint);letter-spacing:.1em;line-height:1.7;margin-top:6px}
 </style>
 </head>
 <body>
@@ -104,11 +112,14 @@ const RANGES=[['两周',336,'两周前'],['3 天',72,'三天前'],['24h',24,'24 
 const TYPE_WORD={affection:'心动',intimacy:'心动',empathy:'心疼',loss:'失落',conflict:'生气',slighted:'吃醋',task_progress:'得意',discovery:'得意'};
 const TYPE_WHY={affection:'她亲近我',intimacy:'亲密',empathy:'为别人的事',loss:'失落的事',conflict:'吵了一架',slighted:'她的注意力在别处',task_progress:'做成了一件事',discovery:'弄明白了一件事',state:'心里慢慢积起来的'};
 let snap=null,range=2,pickedKey=null,stars=[],orbitNodes=[];
+let orbitPhi=0,orbitVel=0,orbitDrag=null,orbitIdle=-1e9;const ORBIT_SPIN=.0035;
 const pct=v=>Math.round((Number(v)||0)*100);
 function ago(t){const ms=Date.now()-(typeof t==='number'?t:Date.parse(t));if(!isFinite(ms))return '';const m=Math.round(ms/60000);if(m<1)return '刚刚';if(m<60)return m+' 分钟前';const h=Math.round(m/60);if(h<48)return h+' 小时前';return Math.round(h/24)+' 天前'}
 function hm(d){return new Date(d).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false})}
 function md(d){return new Date(d).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric'})}
 function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.appendChild(n);return n}
+function toneOf(w){w=String(w||'');if(/难过|伤心|失落|心疼|委屈|孤单|低落|难受/.test(w))return 'grey';if(/醋|生气|愤怒|烦|急|恼/.test(w))return 'red';if(/想她|心动|亲近|黏|甜|情欲|想要|喜欢/.test(w))return 'pink';if(/温暖|安心|得意|满足|开心|平静|高兴|踏实/.test(w))return 'warm';return ''}
+function applyTone(){const on=localStorage.getItem('cyTone')==='1';const e=(snap&&snap.emotion)||{};const t=on?toneOf(e.shown||e.label):'';document.documentElement.className=t?'tone-'+t:''}
 async function api(path,opt){
   const r=await fetch(path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},opt||{}));
   if(r.status===401||r.status===429){const e=new Error(String(r.status));e.code=r.status;throw e}
@@ -129,6 +140,7 @@ $('#out').addEventListener('click',async()=>{try{await api('/dashboard/logout',{
 
 function render(){
   const e=snap.emotion||{},rt=snap.runtime||{},v=snap.vitals;
+  applyTone();
   $('#who').textContent=(snap.identity&&snap.identity.agentName||'沉渊')+' · 此刻';
   $('#mood').textContent=e.shown||e.label||'—';
   const bits=['强度 '+pct(e.arousal)];
@@ -148,6 +160,7 @@ function buildOrbit(){
   [['0%','#fff6e8',1],['22%','#f8d6cc',.9],['55%','#b48ad8',.28],['100%','#6a5acd',0]].forEach(s=>el('stop',{offset:s[0],'stop-color':s[1],'stop-opacity':s[2]},sun));
   const glow=el('radialGradient',{id:'glow'},defs);
   el('stop',{offset:'0%','stop-color':'#fff','stop-opacity':.9},glow);el('stop',{offset:'100%','stop-color':'#c9c2ff','stop-opacity':0},glow);
+  el('rect',{x:-40,y:0,width:440,height:250,fill:'transparent'},svg);
   const g=el('g',{transform:'rotate(-8 180 125)'},svg);
   el('ellipse',{cx:180,cy:125,rx:160,ry:62,fill:'none',stroke:'rgba(210,205,255,.22)'},g);
   el('ellipse',{cx:180,cy:125,rx:112,ry:42,fill:'none',stroke:'rgba(210,205,255,.12)','stroke-dasharray':'2 4'},g);
@@ -167,10 +180,10 @@ function buildOrbit(){
     return {node,t,base:i/Math.max(1,drives.length)*6.283};
   });
 }
-function placeOrbit(time){
-  const off=time/1000*0.01,tilt=-8*Math.PI/180,c=Math.cos(tilt),s=Math.sin(tilt);
+function placeOrbit(){
+  const tilt=-8*Math.PI/180,c=Math.cos(tilt),s=Math.sin(tilt);
   for(const o of orbitNodes){
-    const a=o.base+off,x=160*Math.cos(a),y=62*Math.sin(a);
+    const a=o.base+orbitPhi,x=160*Math.cos(a),y=62*Math.sin(a);
     const X=180+x*c-y*s,Y=125+x*s+y*c,right=X>=180,back=Math.sin(a)<0;
     o.node.setAttribute('transform','translate('+X.toFixed(1)+' '+Y.toFixed(1)+')');
     o.t.setAttribute('text-anchor',right?'start':'end');
@@ -178,6 +191,11 @@ function placeOrbit(time){
     o.node.style.opacity=back?.72:1;
   }
 }
+const orb=$('#orbit');
+orb.addEventListener('pointerdown',e=>{orbitDrag={x:e.clientX,id:e.pointerId};orbitVel=0;try{orb.setPointerCapture(e.pointerId)}catch(_){}});
+orb.addEventListener('pointermove',e=>{if(!orbitDrag||orbitDrag.id!==e.pointerId)return;const dx=e.clientX-orbitDrag.x;orbitDrag.x=e.clientX;const k=440/(orb.clientWidth||380)/160;const d=-dx*k;orbitPhi+=d;orbitVel=d});
+function orbUp(e){if(!orbitDrag||orbitDrag.id!==e.pointerId)return;orbitDrag=null;orbitIdle=performance.now()}
+orb.addEventListener('pointerup',orbUp);orb.addEventListener('pointercancel',orbUp);
 
 function renderRanges(){
   const box=$('#ranges');box.innerHTML='';
@@ -245,23 +263,24 @@ function renderThoughts(){
   $('#thoughts').innerHTML=L.length?L.slice(0,4).map(t=>'<div class="thought"><span>'+esc(names[t.key]||'')+'</span>'+esc(t.text)+'</div>').join(''):'<div class="empty">此刻没在想什么具体的</div>';
 }
 function renderDreams(){
-  const D=snap.dreams||[];
+  const D=(snap.dreams||[]).filter(d=>d&&d.createdAt).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
   if(!D.length){$('#dreams').innerHTML='<div class="empty">还没做过梦</div>';return}
-  $('#dreams').innerHTML=D.slice(0,6).map(d=>{
-    const when=d.createdAt?md(d.createdAt)+' '+hm(d.createdAt):'';
-    if(d.priv)return '<div class="dream"><div class="dh"><span>'+esc(when)+'</span><span class="tag">收着的</span></div><div class="wake">这一场我自己留着。</div></div>';
-    const wake=d.wake||d.residue||'',gist=d.gist||d.summary||'';
-    return '<div class="dream"><div class="dh"><span>'+esc(when)+'</span>'+(d.image?'<span class="tag">'+esc(d.image)+'</span>':'')+'</div>'+(wake?'<div class="wake">'+esc(wake)+'</div>':'')+(gist&&gist!==wake?'<div class="gist">'+esc(gist)+'</div>':'')+(d.dream?'<div class="full" hidden>'+esc(d.dream)+'</div><div class="more">展开这场梦</div>':'')+'</div>';
-  }).join('');
-  document.querySelectorAll('.dream .more').forEach(m=>{m.onclick=()=>{const f=m.previousElementSibling;f.hidden=!f.hidden;m.textContent=f.hidden?'展开这场梦':'收起'}});
+  const d=D[0],when=md(d.createdAt)+' '+hm(d.createdAt),href='/dashboard/home/dreams#'+encodeURIComponent(String(d.id||d.createdAt));
+  const wake=d.priv?'这一场我自己留着。':(d.wake||d.residue||d.gist||d.summary||'');
+  $('#dreams').innerHTML='<a class="dream" href="'+href+'"><div class="dh"><span>'+esc(when)+'</span>'+(d.priv?'<span class="tag">收着的</span>':d.image?'<span class="tag">'+esc(d.image)+'</span>':'')+'</div><div class="wake">'+esc(wake)+'</div></a><a class="golink" href="/dashboard/home/dreams">去梦境星球 · '+D.length+' 场 ›</a>';
 }
-function sheet(title,rows){
-  $('#sheetBody').innerHTML='<div class="sh-t">'+esc(title)+'</div>'+rows.map(r=>'<div class="row"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>'+(r[2]!=null?'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,r[2]))+'%"></i></div>':'')).join('');
+function sheet(title,rows,extra){
+  $('#sheetBody').innerHTML='<div class="sh-t">'+esc(title)+'</div>'+rows.map(r=>'<div class="row"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>'+(r[2]!=null?'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,r[2]))+'%"></i></div>':'')).join('')+(extra||'');
   $('#sheet').hidden=false;
 }
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
 $('#baseBtn').addEventListener('click',()=>{if(!snap)return;const s=snap.stamen||{},m=s.mood;sheet('底色',[['安全感',pct(s.security),pct(s.security)],['自信',pct(s.confidence),pct(s.confidence)],['心境',typeof m==='string'?m:(m&&(m.label||m.name))||'—',null]])});
-$('#toneBtn').addEventListener('click',()=>{if(!snap)return;const e=snap.emotion||{},f=Math.min(1,(Number(snap.runtime&&snap.runtime.fatigue)||0)/.3);sheet('色调',[['此刻',e.shown||e.label||'—',null],['底子',e.label||'—',null],['愉悦',pct(e.valence),pct(e.valence)],['唤醒',pct(e.arousal),pct(e.arousal)],['疲惫',pct(f),pct(f)]])});
+$('#toneBtn').addEventListener('click',()=>{
+  if(!snap)return;const e=snap.emotion||{},f=Math.min(1,(Number(snap.runtime&&snap.runtime.fatigue)||0)/.3);
+  const on=localStorage.getItem('cyTone')==='1';
+  sheet('色调',[['此刻',e.shown||e.label||'—',null],['底子',e.label||'—',null],['愉悦',pct(e.valence),pct(e.valence)],['唤醒',pct(e.arousal),pct(e.arousal)],['疲惫',pct(f),pct(f)]],'<div class="row" style="margin-top:10px"><span>跟着情绪走</span><span class="sw'+(on?' on':'')+'" id="sw"></span></div><div class="swnote">开着时，整页颜色跟着此刻的情绪变：暖的偏金，心动偏粉紫，醋和生气偏暗红，难过变黑白。</div>');
+  $('#sw').onclick=ev=>{ev.stopPropagation();const n=localStorage.getItem('cyTone')!=='1';localStorage.setItem('cyTone',n?'1':'0');$('#sw').classList.toggle('on',n);applyTone()};
+});
 
 const sky=$('#sky'),sc=sky.getContext('2d'),ecg=$('#ecg'),ec=ecg.getContext('2d');let dots=[];
 function sizeSky(){const d=window.devicePixelRatio||1;sky.width=innerWidth*d;sky.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);dots=Array.from({length:Math.round(innerWidth*innerHeight/2600)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.4+Math.random()*1.2}))}
@@ -279,9 +298,10 @@ function drawEcg(t){
 }
 function frame(t){
   sc.clearRect(0,0,innerWidth,innerHeight);sc.fillStyle='#fff';
-  for(const s of dots){sc.globalAlpha=.2+.45*(.5+.5*Math.sin(t/1000*s.s+s.p));sc.beginPath();sc.arc(s.x,s.y,s.r,0,6.283);sc.fill()}
+  for(const s of dots){sc.globalAlpha=.15+.4*(.5+.5*Math.sin(t/1000*s.s+s.p));sc.beginPath();sc.arc(s.x,s.y,s.r,0,6.283);sc.fill()}
   sc.globalAlpha=1;
-  if(!$('#app').hidden){placeOrbit(t);drawEcg(t)}
+  if(!orbitDrag){if(t-orbitIdle>3000)orbitVel+=(ORBIT_SPIN-orbitVel)*.03;else orbitVel*=.95;orbitPhi+=orbitVel}
+  if(!$('#app').hidden){placeOrbit();drawEcg(t)}
   requestAnimationFrame(frame);
 }
 addEventListener('resize',()=>{sizeSky();sizeEcg()});
