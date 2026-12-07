@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11143a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>沉渊 · 此刻</title>
+<style>
+:root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.16)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:#0b0c22;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body{background:radial-gradient(120% 70% at 50% 0%,#252c6a 0%,#161845 45%,#0b0c22 100%) fixed;overflow-x:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 50px)}
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;font-size:13px;letter-spacing:.25em;color:var(--dim)}
+.mood{text-align:center;margin-top:34px;font-size:30px;letter-spacing:.4em;text-indent:.4em;font-weight:300}
+.sub{text-align:center;margin-top:10px;font-size:13px;letter-spacing:.12em;color:var(--dim)}
+.orbit-wrap{position:relative;margin-top:22px;padding-top:58px}
+.corner{position:absolute;top:0;font-size:12px;letter-spacing:.2em;color:var(--faint);cursor:pointer;text-align:center}
+.corner.l{left:0}.corner.r{right:0}
+.corner svg{display:block;margin:0 auto 4px}
+#orbit{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:inherit}
+.sec{display:flex;align-items:center;gap:12px;margin-top:36px;font-size:13px;letter-spacing:.25em;color:var(--dim)}
+.sec::after{content:"";flex:1;height:1px;background:var(--line);order:1}
+.sec .r,.sec .ranges{order:2}
+.sec .r{letter-spacing:.08em}
+.ranges{display:flex;gap:2px}
+.ranges button{background:none;border:1px solid transparent;color:var(--dim);font:inherit;font-size:13px;letter-spacing:.04em;padding:4px 9px;border-radius:14px}
+.ranges button.on{border-color:rgba(200,190,255,.35);background:rgba(120,110,200,.2);color:var(--fg)}
+#ecg{display:block;width:100%;height:56px;margin-top:10px}
+.vit{font-size:12px;color:var(--faint);letter-spacing:.15em;margin-top:4px}
+#chart{display:block;width:100%;height:auto;margin-top:14px;overflow:visible}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);letter-spacing:.15em;margin-top:6px}
+.pick{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px}
+.pick b{font-weight:400;font-size:17px;letter-spacing:.1em}
+.pick small{color:var(--dim);font-size:13px;margin-left:8px}
+.card{margin-top:12px;border:1px solid rgba(200,190,255,.22);border-radius:16px;padding:15px 18px;background:rgba(30,30,80,.35);font-size:15px;line-height:1.7}
+.thought{font-size:15px;line-height:1.7;padding:10px 0;border-bottom:1px solid var(--line)}
+.thought span{font-size:12px;color:var(--faint);letter-spacing:.15em;margin-right:10px}
+.empty{font-size:13px;color:var(--faint);letter-spacing:.12em;padding:14px 0}
+.dream{padding:16px 0;border-bottom:1px solid var(--line)}
+.dh{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);letter-spacing:.12em}
+.tag{border:1px solid rgba(200,190,255,.25);border-radius:10px;padding:1px 8px;color:var(--dim)}
+.wake{font-size:16px;line-height:1.7;margin-top:8px}
+.gist{font-size:13px;line-height:1.7;color:var(--dim);margin-top:6px}
+.full{white-space:pre-wrap;font-size:14px;line-height:1.9;color:#d9d5ee;margin-top:12px}
+.more{font-size:12px;color:var(--faint);letter-spacing:.2em;margin-top:10px;cursor:pointer}
+.foot{text-align:center;font-size:12px;color:var(--faint);letter-spacing:.15em;margin-top:44px}
+.foot a{color:var(--dim);cursor:pointer}
+form{display:flex;gap:10px;margin:36px auto 0;max-width:320px}
+input{flex:1;background:rgba(30,30,80,.45);border:1px solid rgba(200,190,255,.25);border-radius:14px;color:var(--fg);font-size:16px;padding:11px 14px;outline:none}
+form button{background:rgba(120,110,200,.3);border:1px solid rgba(200,190,255,.35);border-radius:14px;color:var(--fg);font-size:15px;padding:0 18px;letter-spacing:.2em}
+#sheet{position:fixed;inset:0;background:rgba(5,6,20,.55);z-index:5;display:flex;align-items:flex-end;justify-content:center}
+.sheet-in{width:100%;max-width:480px;background:#181a48;border-top:1px solid rgba(200,190,255,.25);border-radius:22px 22px 0 0;padding:22px 24px calc(env(safe-area-inset-bottom) + 28px)}
+.sh-t{font-size:15px;letter-spacing:.3em;color:var(--dim);margin-bottom:12px}
+.row{display:flex;justify-content:space-between;font-size:15px;padding:9px 0 5px}
+.bar{height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8f9cff,#f5c6dc)}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+<section id="login" hidden>
+  <div class="mood" style="margin-top:28vh">沉渊</div>
+  <div class="sub">心潮 · 小屋</div>
+  <form id="lf"><input id="tk" type="password" autocomplete="current-password" placeholder="看板口令"><button>进去</button></form>
+  <div id="lerr" class="sub"></div>
+</section>
+<section id="app" hidden>
+  <div class="top"><span id="who">沉渊 · 此刻</span><span id="clock"></span></div>
+  <div class="mood" id="mood">—</div>
+  <div class="sub" id="moodsub"></div>
+  <div class="orbit-wrap">
+    <div class="corner l" id="baseBtn"><svg width="56" height="34" viewBox="0 0 56 34"><defs><radialGradient id="cg1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#9fc4ff" stop-opacity=".7"/><stop offset="1" stop-color="#6f8cff" stop-opacity="0"/></radialGradient><radialGradient id="cg2"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe0a8" stop-opacity=".7"/><stop offset="1" stop-color="#ffc070" stop-opacity="0"/></radialGradient></defs><circle cx="18" cy="20" r="14" fill="url(#cg1)"/><circle cx="38" cy="12" r="12" fill="url(#cg2)"/></svg>底色 ›</div>
+    <div class="corner r" id="toneBtn"><svg width="44" height="34" viewBox="0 0 44 34"><circle cx="22" cy="9" r="8" fill="#3a3f8a"/><circle cx="22" cy="9" r="4" fill="#7f8cff"/><circle cx="14" cy="22" r="8" fill="#4a3a7a"/><circle cx="14" cy="22" r="4" fill="#f3b8d4"/><circle cx="30" cy="22" r="8" fill="#3f3a80"/><circle cx="30" cy="22" r="4" fill="#c7a6ff"/></svg>色调 ›</div>
+    <svg id="orbit" viewBox="-40 0 440 250"></svg>
+  </div>
+  <div class="sec"><span>脉</span><span class="r" id="bpm"></span></div>
+  <canvas id="ecg"></canvas>
+  <div class="vit" id="vit"></div>
+  <div class="sec"><span>情绪起伏</span><div class="ranges" id="ranges"></div></div>
+  <svg id="chart" viewBox="0 0 340 140"></svg>
+  <div class="axis"><span id="axl"></span><span>现在</span></div>
+  <div id="pick"></div>
+  <div class="sec"><span>在想</span></div>
+  <div id="thoughts"></div>
+  <div class="sec"><span>梦</span></div>
+  <div id="dreams"></div>
+  <div class="foot">记忆星图和共读书库还在做 · <a id="out">退出</a></div>
+</section>
+</main>
+<div id="sheet" hidden><div class="sheet-in"><div id="sheetBody"></div></div></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const NS='http://www.w3.org/2000/svg';
+const RANGES=[['两周',336,'两周前'],['3 天',72,'三天前'],['24h',24,'24 小时前'],['8h',8,'8 小时前'],['4h',4,'4 小时前']];
+const TYPE_WORD={affection:'心动',intimacy:'心动',empathy:'心疼',loss:'失落',conflict:'生气',slighted:'吃醋',task_progress:'得意',discovery:'得意'};
+const TYPE_WHY={affection:'她亲近我',intimacy:'亲密',empathy:'为别人的事',loss:'失落的事',conflict:'吵了一架',slighted:'她的注意力在别处',task_progress:'做成了一件事',discovery:'弄明白了一件事',state:'心里慢慢积起来的'};
+let snap=null,range=2,pickedKey=null,stars=[],orbitNodes=[];
+const pct=v=>Math.round((Number(v)||0)*100);
+function ago(t){const ms=Date.now()-(typeof t==='number'?t:Date.parse(t));if(!isFinite(ms))return '';const m=Math.round(ms/60000);if(m<1)return '刚刚';if(m<60)return m+' 分钟前';const h=Math.round(m/60);if(h<48)return h+' 小时前';return Math.round(h/24)+' 天前'}
+function hm(d){return new Date(d).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false})}
+function md(d){return new Date(d).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric'})}
+function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.appendChild(n);return n}
+async function api(path,opt){
+  const r=await fetch(path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},opt||{}));
+  if(r.status===401||r.status===429){const e=new Error(String(r.status));e.code=r.status;throw e}
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+function show(which){$('#login').hidden=which!=='login';$('#app').hidden=which!=='app'}
+async function load(){
+  try{snap=await api('/dashboard/api/snapshot');show('app');render()}
+  catch(e){if(e.code===401){snap=null;show('login')}else{show('app');$('#moodsub').textContent='连不上心潮：'+e.message}}
+}
+$('#lf').addEventListener('submit',async ev=>{
+  ev.preventDefault();$('#lerr').textContent='';
+  try{await api('/dashboard/session',{method:'POST',body:JSON.stringify({accessToken:$('#tk').value.trim()})});$('#tk').value='';load()}
+  catch(e){$('#lerr').textContent=e.code===401?'口令不对':e.code===429?'试太多次了，等一分钟再来':'连不上：'+e.message}
+});
+$('#out').addEventListener('click',async()=>{try{await api('/dashboard/logout',{method:'POST',body:'{}'})}catch(e){}snap=null;show('login')});
+
+function render(){
+  const e=snap.emotion||{},rt=snap.runtime||{},v=snap.vitals;
+  $('#who').textContent=(snap.identity&&snap.identity.agentName||'沉渊')+' · 此刻';
+  $('#mood').textContent=e.shown||e.label||'—';
+  const bits=['强度 '+pct(e.arousal)];
+  if(v)bits.push('心跳 '+v.hr);
+  bits.push(rt.consciousness==='sleeping'?'睡着':'醒着');
+  if(rt.lastConversationAt)bits.push('上次说话 '+ago(rt.lastConversationAt));
+  $('#moodsub').textContent=bits.join(' · ');
+  $('#bpm').textContent=v?v.hr+' BPM':'';
+  $('#vit').textContent=v?('呼吸'+v.breathing+' · 体温'+v.temperature+' · 心跳'+v.heart):'快照里还没有脉';
+  buildOrbit();renderRanges();renderChart();renderThoughts();renderDreams();
+}
+
+function buildOrbit(){
+  const svg=$('#orbit');svg.innerHTML='';
+  const defs=el('defs',{},svg);
+  const sun=el('radialGradient',{id:'sun'},defs);
+  [['0%','#fff6e8',1],['22%','#f8d6cc',.9],['55%','#b48ad8',.28],['100%','#6a5acd',0]].forEach(s=>el('stop',{offset:s[0],'stop-color':s[1],'stop-opacity':s[2]},sun));
+  const glow=el('radialGradient',{id:'glow'},defs);
+  el('stop',{offset:'0%','stop-color':'#fff','stop-opacity':.9},glow);el('stop',{offset:'100%','stop-color':'#c9c2ff','stop-opacity':0},glow);
+  const g=el('g',{transform:'rotate(-8 180 125)'},svg);
+  el('ellipse',{cx:180,cy:125,rx:160,ry:62,fill:'none',stroke:'rgba(210,205,255,.22)'},g);
+  el('ellipse',{cx:180,cy:125,rx:112,ry:42,fill:'none',stroke:'rgba(210,205,255,.12)','stroke-dasharray':'2 4'},g);
+  for(let i=0;i<80;i++){const a=Math.random()*6.283,r=.25+Math.random()*.75;el('circle',{cx:(180+Math.cos(a)*150*r).toFixed(1),cy:(125+Math.sin(a)*55*r).toFixed(1),r:(Math.random()*.9+.2).toFixed(2),fill:'#fff',opacity:(Math.random()*.4+.1).toFixed(2)},g)}
+  el('circle',{cx:180,cy:125,r:62,fill:'url(#sun)'},svg);
+  el('circle',{cx:180,cy:125,r:8,fill:'#fff7ee'},svg);
+  const drives=(snap.drives||[]).slice();
+  const top=new Set(drives.slice().sort((a,b)=>b.value-a.value).slice(0,3).map(d=>d.key));
+  const layer=el('g',{},svg);
+  orbitNodes=drives.map((d,i)=>{
+    const v=Math.max(0,Math.min(1,Number(d.value)||0));
+    const node=el('g',{},layer);
+    el('circle',{r:(6+v*14).toFixed(1),fill:'url(#glow)',opacity:(.2+v*.6).toFixed(2)},node);
+    el('circle',{r:(1.4+v*2.6).toFixed(1),fill:'#fff'},node);
+    const t=el('text',{'font-size':top.has(d.key)?14:11,fill:'#ece9ff',opacity:(.5+v*.5).toFixed(2),'letter-spacing':1},node);
+    t.textContent=(d.short||d.label||d.key)+' · '+(d.percent!=null?d.percent:pct(v));
+    return {node,t,base:i/Math.max(1,drives.length)*6.283};
+  });
+}
+function placeOrbit(time){
+  const off=time/1000*0.01,tilt=-8*Math.PI/180,c=Math.cos(tilt),s=Math.sin(tilt);
+  for(const o of orbitNodes){
+    const a=o.base+off,x=160*Math.cos(a),y=62*Math.sin(a);
+    const X=180+x*c-y*s,Y=125+x*s+y*c,right=X>=180,back=Math.sin(a)<0;
+    o.node.setAttribute('transform','translate('+X.toFixed(1)+' '+Y.toFixed(1)+')');
+    o.t.setAttribute('text-anchor',right?'start':'end');
+    o.t.setAttribute('x',right?8:-8);o.t.setAttribute('y',back?-8:17);
+    o.node.style.opacity=back?.72:1;
+  }
+}
+
+function renderRanges(){
+  const box=$('#ranges');box.innerHTML='';
+  RANGES.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r[0];if(i===range)b.className='on';b.onclick=()=>{range=i;pickedKey=null;renderRanges();renderChart()};box.appendChild(b)});
+  $('#axl').textContent=RANGES[range][2];
+}
+function smooth(p){
+  if(!p.length)return '';let d='M'+p[0][0]+','+p[0][1];
+  for(let i=0;i<p.length-1;i++){const p0=p[i-1]||p[i],p1=p[i],p2=p[i+1],p3=p[i+2]||p2;
+    d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+','+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+','+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0]+','+p2[1]}
+  return d;
+}
+function renderChart(){
+  const svg=$('#chart');svg.innerHTML='';
+  const W=340,H=140,T=24,B=116,now=Date.now(),span=RANGES[range][1]*3600e3,start=now-span;
+  const e=snap.emotion||{};
+  const journal=(e.journal||[]).filter(s=>isFinite(Date.parse(s.at))&&isFinite(Number(s.valence))).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  const curV=isFinite(Number(e.valence))?Number(e.valence):.5;
+  let before=null;const win=[];
+  for(const s of journal){const t=Date.parse(s.at);if(t<start)before=s;else if(t<=now)win.push(s)}
+  const series=[{t:start,v:Number((before||win[0]||{valence:curV}).valence)}].concat(win.map(s=>({t:Date.parse(s.at),v:Number(s.valence)})),[{t:now,v:curV}]);
+  let lo=Math.min.apply(null,series.map(p=>p.v)),hi=Math.max.apply(null,series.map(p=>p.v));
+  if(hi-lo<.25){const m=(hi+lo)/2;lo=m-.125;hi=m+.125}
+  const X=t=>(t-start)/span*W,Y=v=>B-(v-lo)/(hi-lo)*(B-T);
+  const pts=series.map(p=>[+X(p.t).toFixed(1),+Y(p.v).toFixed(1)]);
+  const defs=el('defs',{},svg);
+  const ln=el('linearGradient',{id:'ln',x1:0,x2:1,y1:0,y2:0},defs);
+  [['0%','#8f9cff'],['60%','#c6a9f0'],['100%','#f6c7dd']].forEach(s=>el('stop',{offset:s[0],'stop-color':s[1]},ln));
+  const fl=el('linearGradient',{id:'fl',x1:0,x2:0,y1:0,y2:1},defs);
+  el('stop',{offset:'0%','stop-color':'#a996e6','stop-opacity':.3},fl);el('stop',{offset:'100%','stop-color':'#a996e6','stop-opacity':0},fl);
+  const line=smooth(pts);
+  el('path',{d:line+' L'+W+','+H+' L0,'+H+' Z',fill:'url(#fl)'},svg);
+  el('path',{d:line,fill:'none',stroke:'url(#ln)','stroke-width':2.2,'stroke-linecap':'round'},svg);
+  for(let k=1;k<4;k++)el('line',{x1:W*k/4,x2:W*k/4,y1:H-6,y2:H-2,stroke:'rgba(200,195,240,.3)'},svg);
+  const marks=(e.marksWeek||e.marks||[]).map(m=>({at:Date.parse(m.lastAt||m.at),word:m.word||'',why:m.why||'',n:m.n||1})).filter(m=>isFinite(m.at));
+  const oldest=marks.length?Math.min.apply(null,marks.map(m=>m.at)):now;
+  const cand=marks.filter(m=>m.at>=start&&m.at<=now);
+  win.forEach(s=>{if(!s.cause)return;const t=Date.parse(s.at);if(t>=oldest)return;cand.push({at:t,word:TYPE_WORD[s.cause]||s.label||'',why:TYPE_WHY[s.cause]||String(s.cause),n:1})});
+  const yAt=t=>{for(let i=0;i<series.length-1;i++){if(series[i+1].t>=t){const a=series[i],b=series[i+1],r=b.t===a.t?0:(t-a.t)/(b.t-a.t);return Y(a.v+(b.v-a.v)*r)}}return pts[pts.length-1][1]};
+  stars=cand.sort((a,b)=>a.at-b.at).map(m=>Object.assign({},m,{key:m.at+':'+m.word,x:X(m.at),y:yAt(m.at)}));
+  const eff=pickedKey||(stars.length?stars[stars.length-1].key:null);
+  const labels=stars.length<=8;let lastX=-99;
+  stars.forEach(s=>{
+    const sel=s.key===eff;
+    const g=el('g',{transform:'translate('+s.x.toFixed(1)+' '+s.y.toFixed(1)+')',style:'cursor:pointer'},svg);
+    el('circle',{r:13,fill:'transparent'},g);
+    if(sel)el('circle',{r:11,fill:'none',stroke:'rgba(255,255,255,.55)'},g);
+    const r=sel?8:5.5,q=r*.22;
+    el('polygon',{points:[0,-r,q,-q,r,0,q,q,0,r,-q,q,-r,0,-q,-q].join(' '),fill:sel?'#bfd0ff':'#fff'},g);
+    if(labels&&s.word&&s.x-lastX>32){const t=el('text',{y:-13,'text-anchor':'middle','font-size':11,fill:'#ddd8f5'},g);t.textContent=s.word;lastX=s.x}
+    g.addEventListener('click',()=>{pickedKey=s.key;renderChart()});
+  });
+  const np=pts[pts.length-1];el('circle',{cx:np[0],cy:np[1],r:3,fill:'#fff'},svg);
+  renderPick(eff);
+}
+function renderPick(key){
+  const box=$('#pick'),e=snap.emotion||{};
+  const s=stars.find(x=>x.key===key);
+  if(!s){box.innerHTML='<div class="pick"><b>✦ '+esc(e.shown||e.label||'')+'</b><small>'+(e.updatedAt?esc(ago(e.updatedAt)):'')+'</small></div><div class="card">'+esc(e.lastCauseWhy||'这段时间心里没起什么波。')+'</div>';return}
+  box.innerHTML='<div class="pick"><span><b>✦ '+esc(s.word)+'</b>'+(s.n>1?'<small>'+s.n+' 次</small>':'')+'</span><small>'+esc(ago(s.at))+'</small></div><div class="card">'+esc(s.why||'没留下原因')+'</div>';
+}
+function renderThoughts(){
+  const L=(snap.thoughts&&snap.thoughts.lines)||[];
+  const names={};(snap.drives||[]).forEach(d=>{names[d.key]=d.short||d.label});
+  $('#thoughts').innerHTML=L.length?L.slice(0,4).map(t=>'<div class="thought"><span>'+esc(names[t.key]||'')+'</span>'+esc(t.text)+'</div>').join(''):'<div class="empty">此刻没在想什么具体的</div>';
+}
+function renderDreams(){
+  const D=snap.dreams||[];
+  if(!D.length){$('#dreams').innerHTML='<div class="empty">还没做过梦</div>';return}
+  $('#dreams').innerHTML=D.slice(0,6).map(d=>{
+    const when=d.createdAt?md(d.createdAt)+' '+hm(d.createdAt):'';
+    if(d.priv)return '<div class="dream"><div class="dh"><span>'+esc(when)+'</span><span class="tag">收着的</span></div><div class="wake">这一场我自己留着。</div></div>';
+    const wake=d.wake||d.residue||'',gist=d.gist||d.summary||'';
+    return '<div class="dream"><div class="dh"><span>'+esc(when)+'</span>'+(d.image?'<span class="tag">'+esc(d.image)+'</span>':'')+'</div>'+(wake?'<div class="wake">'+esc(wake)+'</div>':'')+(gist&&gist!==wake?'<div class="gist">'+esc(gist)+'</div>':'')+(d.dream?'<div class="full" hidden>'+esc(d.dream)+'</div><div class="more">展开这场梦</div>':'')+'</div>';
+  }).join('');
+  document.querySelectorAll('.dream .more').forEach(m=>{m.onclick=()=>{const f=m.previousElementSibling;f.hidden=!f.hidden;m.textContent=f.hidden?'展开这场梦':'收起'}});
+}
+function sheet(title,rows){
+  $('#sheetBody').innerHTML='<div class="sh-t">'+esc(title)+'</div>'+rows.map(r=>'<div class="row"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>'+(r[2]!=null?'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,r[2]))+'%"></i></div>':'')).join('');
+  $('#sheet').hidden=false;
+}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
+$('#baseBtn').addEventListener('click',()=>{if(!snap)return;const s=snap.stamen||{},m=s.mood;sheet('底色',[['安全感',pct(s.security),pct(s.security)],['自信',pct(s.confidence),pct(s.confidence)],['心境',typeof m==='string'?m:(m&&(m.label||m.name))||'—',null]])});
+$('#toneBtn').addEventListener('click',()=>{if(!snap)return;const e=snap.emotion||{},f=Math.min(1,(Number(snap.runtime&&snap.runtime.fatigue)||0)/.3);sheet('色调',[['此刻',e.shown||e.label||'—',null],['底子',e.label||'—',null],['愉悦',pct(e.valence),pct(e.valence)],['唤醒',pct(e.arousal),pct(e.arousal)],['疲惫',pct(f),pct(f)]])});
+
+const sky=$('#sky'),sc=sky.getContext('2d'),ecg=$('#ecg'),ec=ecg.getContext('2d');let dots=[];
+function sizeSky(){const d=window.devicePixelRatio||1;sky.width=innerWidth*d;sky.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);dots=Array.from({length:Math.round(innerWidth*innerHeight/2600)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.4+Math.random()*1.2}))}
+function sizeEcg(){const d=window.devicePixelRatio||1,w=ecg.clientWidth||300;ecg.width=w*d;ecg.height=56*d;ec.setTransform(d,0,0,d,0,0)}
+function wave(p){const b=(a,w,h)=>p>=a&&p<a+w?h*Math.sin(Math.PI*(p-a)/w):0;return b(.1,.1,.12)+b(.28,.03,-.15)+b(.31,.04,1)+b(.35,.03,-.28)+b(.5,.16,.26)}
+function drawEcg(t){
+  const w=ecg.clientWidth,h=56;if(!w)return;
+  if(Math.abs(ecg.width/(window.devicePixelRatio||1)-w)>1)sizeEcg();
+  ec.clearRect(0,0,w,h);
+  const hr=(snap&&snap.vitals&&snap.vitals.hr)||70,per=60/hr,winS=3.2,now=t/1000;
+  const g=ec.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(143,156,255,0)');g.addColorStop(.35,'rgba(143,156,255,.65)');g.addColorStop(1,'#f6c7dd');
+  ec.strokeStyle=g;ec.lineWidth=1.6;ec.beginPath();let y=h*.62;
+  for(let x=0;x<=w;x+=1.5){const tt=now-(w-x)/w*winS,p=((tt/per)%1+1)%1;y=h*.62-wave(p)*h*.5;if(x===0)ec.moveTo(x,y);else ec.lineTo(x,y)}
+  ec.stroke();ec.fillStyle='#fff';ec.beginPath();ec.arc(w-2,y,2.2,0,6.283);ec.fill();
+}
+function frame(t){
+  sc.clearRect(0,0,innerWidth,innerHeight);sc.fillStyle='#fff';
+  for(const s of dots){sc.globalAlpha=.2+.45*(.5+.5*Math.sin(t/1000*s.s+s.p));sc.beginPath();sc.arc(s.x,s.y,s.r,0,6.283);sc.fill()}
+  sc.globalAlpha=1;
+  if(!$('#app').hidden){placeOrbit(t);drawEcg(t)}
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{sizeSky();sizeEcg()});
+sizeSky();requestAnimationFrame(frame);
+const tick=()=>{$('#clock').textContent=hm(Date.now())};tick();setInterval(tick,1000);
+load();setInterval(()=>{if(snap)load()},60000);
+</script>
+</body>
+</html>
