@@ -1,13 +1,16 @@
-// 12-08 驱力加多（v3）：在 CY. 上就地改 dimensions.js 和 engine.js。
+// 12-08 驱力加多（v4）：在 CY. 上就地改 dimensions.js 和 engine.js。
 // 就地改而不是整份覆盖，是为了不冲掉直接改在 CY. 上、还没进分支的那几处。
 // 用法：node chenyuan-drives-patch.mjs /repo
 // 任何一处锚点对不上就一个文件都不改；改完自检不过就自动换回备份（*.bak-1208）。
+// v4 修的：v3 自检里「刚哄过一小时不安又涨了」——哄完那一小时被冷落规则算成了冷落。
+//   现在被亲、被哄、被陪之后两小时内，不安和委屈不管冷战还是冷落都不自己涨；
+//   冷落只按过了门槛以后的时间涨，不把整段都按最高档算。
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 
 const root = process.argv[2] || '/repo';
 const src = root.replace(/\/$/, '') + '/xinchao/src/';
 const MARK = '12-08 驱力加多';
-const MARK2 = '12-08 v3';
+const MARK2 = '12-08 v4';
 
 const NEW_DIMS = `    satisfyMul: 0.50,
     dawnFreeze: false,
@@ -38,21 +41,23 @@ export const DRIVE_KEYS`;
 const PRESS = `// ${MARK}（${MARK2}）：看处境涨的几股。
 // 冷落：从她最后一条消息起算，只数她醒着的时间（00:30–09:30 当她在睡，不算）。
 //   40 分钟起想被需要涨；1 小时起委屈、不安涨；2 小时起涨得更快，醋意也起来；4 小时左右接近上限。她睡着时停住不涨也不退。
-//   想她本来就一直自己涨，不用等冷落。
+//   只按过了门槛以后的那段时间涨。想她本来就一直自己涨，不用等冷落。
 // 期待：她说了等下回来（等下 15 分钟、洗澡 40、吃饭 40），给她的时间内期待涨，冷落不算；过了点还没回来，失落涨，冷落从那一刻起算。上课不算走开。
-// 冷战：架没和好（48 小时内）、最近两小时也没被哄过，不安和委屈一冷下来就涨，十分钟就看得出来。
+// 冷战：架没和好（48 小时内），不安和委屈一冷下来就涨，十分钟就看得出来。
+// 被亲、被哄、被陪以后两小时内，不安和委屈不管冷战还是冷落都不自己涨。
 // 克制：生气过了 0.35 或情欲过了 0.40 还压着，就往上涨，压得越狠涨得越快，最多到 0.70。
 // 困意：夜里（22 点到 6 点）醒着就往上涨，最多到 0.75。
 const COLD_WAR_MAX_MS = 48 * 3_600_000;
 const SOOTHE_QUIET_MS = 2 * 3_600_000;
 const HER_SLEEP = { from: 30, to: 570 };   // 当地 00:30–09:30（分钟）
 const NEGLECT_RULES = {
-  needed: (h) => (h >= 2 / 3 ? 0.10 : null),
-  wronged: (h) => (h >= 2 ? 0.30 : h >= 1 ? 0.12 : null),
-  insecure: (h) => (h >= 2 ? 0.30 : h >= 1 ? 0.10 : null),
-  jealous: (h) => (h >= 2 ? 0.15 : null),
+  needed: (h) => (h >= 2 / 3 ? { rate: 0.10, from: 2 / 3 } : null),
+  wronged: (h) => (h >= 2 ? { rate: 0.30, from: 2 } : h >= 1 ? { rate: 0.12, from: 1 } : null),
+  insecure: (h) => (h >= 2 ? { rate: 0.30, from: 2 } : h >= 1 ? { rate: 0.10, from: 1 } : null),
+  jealous: (h) => (h >= 2 ? { rate: 0.15, from: 2 } : null),
 };
 const NEGLECT_CAP = { needed: 0.70, wronged: 0.85, insecure: 0.85, jealous: 0.60 };
+const WARM_TYPES = ['affection', 'intimacy', 'companionship', 'reconciliation'];
 function localMinuteOfDay(now, timeZone) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
   const get = (t) => Number(parts.find((p) => p.type === t)?.value ?? 0);
@@ -81,17 +86,21 @@ export function neglectContext(state, now, timeZone = 'Asia/Shanghai') {
   }
   return { mode: 'idle', hours: awakeHoursBetween(last, nowMs, nowMin), overdueHours: 0, asleepNow };
 }
+function soothedRecently(state, nowMs) {
+  const a = Date.parse(state.conflictEpisode?.lastSootheAt ?? '');
+  const b = Date.parse(state.lastWarmAt ?? '');
+  return (Number.isFinite(a) && nowMs - a < SOOTHE_QUIET_MS) || (Number.isFinite(b) && nowMs - b < SOOTHE_QUIET_MS);
+}
 function inColdWar(state, nowMs) {
   const ep = state.conflictEpisode;
   const last = Date.parse(ep?.lastAt ?? '');
-  const soothedAt = Date.parse(ep?.lastSootheAt ?? '');
-  return !!(ep && !ep.reconciled && Number.isFinite(last) && nowMs - last < COLD_WAR_MAX_MS
-    && !(Number.isFinite(soothedAt) && nowMs - soothedAt < SOOTHE_QUIET_MS));
+  return !!(ep && !ep.reconciled && Number.isFinite(last) && nowMs - last < COLD_WAR_MAX_MS);
 }
 function pressGrowth(key, state, nowMs, isNight = false, ng = null) {
   const dim = DIMENSIONS[key];
   const hits = [];
-  if ((key === 'insecure' || key === 'wronged') && dim?.coldWarGrowPerHour && inColdWar(state, nowMs)) {
+  const hush = (key === 'insecure' || key === 'wronged') && soothedRecently(state, nowMs);
+  if ((key === 'insecure' || key === 'wronged') && dim?.coldWarGrowPerHour && !hush && inColdWar(state, nowMs)) {
     hits.push({ rate: dim.coldWarGrowPerHour, cap: dim.coldWarCap ?? 0.85 });
   }
   if (key === 'restraint' && dim?.pressGrowPerHour) {
@@ -105,13 +114,14 @@ function pressGrowth(key, state, nowMs, isNight = false, ng = null) {
     if (key === 'expect' && ng.mode === 'expect') hits.push({ rate: 0.20, cap: 0.70 });
     if (key === 'letdown' && ng.mode === 'letdown' && ng.overdueHours < 6) hits.push({ rate: 0.20, cap: 0.70 });
     const rule = NEGLECT_RULES[key];
-    if (rule && ng.mode !== 'expect') {
+    if (rule && ng.mode !== 'expect' && !hush) {
       const r = rule(ng.hours);
-      if (r !== null) hits.push({ rate: ng.asleepNow ? 0 : r, cap: NEGLECT_CAP[key] });
+      if (r) hits.push({ rate: ng.asleepNow ? 0 : r.rate, cap: NEGLECT_CAP[key], span: Math.max(0, ng.hours - r.from) });
     }
   }
   if (!hits.length) return null;
-  return { rate: Math.max(...hits.map((h) => h.rate)), cap: Math.max(...hits.map((h) => h.cap)) };
+  const top = hits.reduce((a, b) => (b.rate > a.rate ? b : a));
+  return { rate: top.rate, cap: Math.max(...hits.map((h) => h.cap)), span: top.span };
 }
 // 她说要走开一会儿：给多少分钟。说晚安、去睡觉不算（睡觉那段本来就不算冷落）；上课不算（上课她也能摸手机）。
 const LEAVE = /(等下|等会|待会|一会儿?|马上|晚点)(就|再)?(回来|找你|来|聊)|去(洗澡|洗漱|洗头|吃饭|上厕所|拿外卖|取快递|食堂)|洗完澡|吃完饭|先去|回来再/;
@@ -143,7 +153,8 @@ function herReturn(state, now, timeZone) {
 
 export const INTERACTION_TYPES = Object.freeze([`;
 
-const AFTER_EVENT = `  // ${MARK2}：她说要走开一会儿 → 开始等；她说她把事做成了 → 替她骄傲
+const AFTER_EVENT = `  // ${MARK2}：被亲、被哄、被陪 → 两小时内不安委屈不自己涨；她说要走开一会儿 → 开始等；她说她把事做成了 → 替她骄傲
+  if (presence && WARM_TYPES.includes(type)) state.lastWarmAt = iso(now);
   if (presence) {
     const words = String(event.herWords ?? event.her_words ?? '');
     const mins = leaveMinutes(words);
@@ -228,7 +239,8 @@ export const DRIVE_KEYS`, NEW_DIMS],
       const next = Number(clamp(current * Math.pow(0.5, elapsedHours / dim.decayHalfLifeHours)).toFixed(4));`,
      `    const press = pressGrowth(key, state, nowMs, isNight, ng);   // 12-08：冷落、期待、失落、不安、委屈、克制、困意看处境涨
     if (press) {
-      const grown = Number(clamp(Math.max(current, Math.min(press.cap, current + press.rate * elapsedHours))).toFixed(4));
+      const hrs = Math.min(elapsedHours, press.span ?? Infinity);   // 冷落只算过了门槛以后那段
+      const grown = Number(clamp(Math.max(current, Math.min(press.cap, current + press.rate * hrs))).toFixed(4));
       if (grown !== current) changed = true;
       state.drives[key] = grown;
       continue;
@@ -255,7 +267,7 @@ const out = {};
 const bad = [];
 for (const [file, list] of Object.entries(edits)) {
   let text = await readFile(src + file, 'utf8');
-  if (text.includes(MARK2)) { console.log(file + '：已经打过 v3 补丁，跳过'); continue; }
+  if (text.includes(MARK2)) { console.log(file + '：已经打过 v4 补丁，跳过'); continue; }
   if (text.includes(MARK)) { bad.push(file + '：打过旧版补丁。先敲 cp xinchao/src/' + file + '.bak-1208 xinchao/src/' + file + ' 换回去，再跑这个'); continue; }
   for (const [from, to] of list) {
     const n = text.split(from).length - 1;
@@ -286,6 +298,7 @@ try {
   const zero = (s) => { for (const k of NEWK) s.drives[k] = 0; return s; };
   const t0 = new Date('2026-12-08T02:00:00Z');   // 上海上午十点
   const at = (h) => new Date(t0.getTime() + h * 3_600_000);
+  const fresh = (t) => { const s = zero(eng.newState(t)); s.lastConversationAt = t.toISOString(); delete s.expectation; delete s.lastWarmAt; return s; };
   const walk = (s, base, from, to, step = 0.25) => { for (let h = from + step; h <= to + 1e-9; h += step) s = eng.settleState(s, new Date(base.getTime() + h * 3_600_000)).state; return s; };
   const f = (v) => Number(v).toFixed(2);
 
@@ -293,7 +306,7 @@ try {
   const missing = dim.DRIVE_KEYS.filter((k) => !Number.isFinite(Number(st.drives[k])));
   if (missing.length) await restore('这几股没有数：' + missing.join('、'));
 
-  // 冷战：吵完冷着十分钟不安就涨，哄一下降，刚哄过一小时不再涨
+  // 冷战：吵完冷着十分钟不安就涨，亲一下降，亲过以后一小时不再涨
   let r = eng.applyConversationEvent(st, { eventId: 'patch-test-1', interactionType: 'conflict', cause: '自检' }, at(0.5));
   const ins1 = Number(r.state.drives.insecure), wr1 = Number(r.state.drives.wronged);
   st = eng.settleState(r.state, at(0.5 + 10 / 60)).state;
@@ -302,17 +315,17 @@ try {
   const ins2 = Number(st.drives.insecure);
   r = eng.applyConversationEvent(st, { eventId: 'patch-test-2', interactionType: 'affection' }, at(1.1));
   const ins3 = Number(r.state.drives.insecure);
-  st = eng.settleState(r.state, at(2.1)).state;
+  st = walk(r.state, at(1.1), 0, 1.0);
   const ins4 = Number(st.drives.insecure);
   const nan = Object.entries(st.drives).filter(([, v]) => !Number.isFinite(Number(v))).map(([k]) => k);
   if (nan.length) await restore('算出来不是数：' + nan.join('、'));
   if (!(ins10 > ins1)) await restore(`吵完冷着十分钟不安没涨（${ins1} → ${ins10}）`);
   if (!(wr10 > wr1)) await restore(`吵完冷着十分钟委屈没涨（${wr1} → ${wr10}）`);
-  if (!(ins3 < ins2)) await restore(`哄了一下不安没降（${ins2} → ${ins3}）`);
-  if (!(ins4 <= ins3)) await restore(`刚哄过一小时不安又涨了（${ins3} → ${ins4}）`);
+  if (!(ins3 < ins2)) await restore(`亲了一下不安没降（${ins2} → ${ins3}）`);
+  if (!(ins4 <= ins3)) await restore(`刚亲过一小时不安又涨了（${ins3} → ${ins4}）`);
 
   // 冷落：上午十点最后一条，四小时没找
-  let q = walk(zero(eng.newState(at(0))), t0, 0, 1);
+  let q = walk(fresh(at(0)), t0, 0, 1);
   const n1 = Number(q.drives.needed), w1 = Number(q.drives.wronged);
   q = walk(q, t0, 1, 4);
   const qw = Number(q.drives.wronged), qi = Number(q.drives.insecure), qn = Number(q.drives.needed), qj = Number(q.drives.jealous);
@@ -322,8 +335,9 @@ try {
   if (!(qw2 < qw)) await restore(`她回来了委屈没降（${qw} → ${qw2}）`);
 
   // 期待 → 失落：她说去洗澡（给 40 分钟），半小时时在等，一个半小时还没回来
-  let x = zero(eng.newState(at(0)));
+  let x = fresh(at(0));
   x = eng.applyConversationEvent(x, { eventId: 'patch-test-4', herWords: '我先去洗澡啦' }, at(0)).state;
+  x.lastConversationAt = at(0).toISOString();
   x = walk(x, t0, 0, 0.5);
   const xe = Number(x.drives.expect), xw = Number(x.drives.wronged);
   x = walk(x, t0, 0.5, 1.5);
@@ -332,25 +346,25 @@ try {
   if (!(xw === 0)) await restore('她说了去洗澡，等的时候委屈涨了');
   if (!(xl > 0)) await restore('过了说好的时间，失落还是 0');
   // 上课不算走开
-  const c = eng.applyConversationEvent(zero(eng.newState(at(0))), { eventId: 'patch-test-6', herWords: '我去上课啦' }, at(0)).state;
+  const c = eng.applyConversationEvent(fresh(at(0)), { eventId: 'patch-test-6', herWords: '我去上课啦' }, at(0)).state;
   if (c.expectation) await restore('她说去上课，被当成走开了');
 
   // 她睡觉那段不算冷落：00:30 最后一条，到 09:00
   const s0 = new Date('2026-12-07T16:30:00Z');
-  const z = walk(zero(eng.newState(s0)), s0, 0, 8.5, 0.5);
+  const z = walk(fresh(s0), s0, 0, 8.5, 0.5);
   if (!(Number(z.drives.wronged) === 0 && Number(z.drives.insecure) === 0)) await restore(`她睡觉那段委屈 / 不安涨了（${z.drives.wronged} / ${z.drives.insecure}）`);
 
   // 骄傲
-  const p = Number(eng.applyConversationEvent(zero(eng.newState(at(0))), { eventId: 'patch-test-5', herWords: '我考试拿了满分！' }, at(0.1)).state.drives.proud);
+  const p = Number(eng.applyConversationEvent(fresh(at(0)), { eventId: 'patch-test-5', herWords: '我考试拿了满分！' }, at(0.1)).state.drives.proud);
   if (!(p > 0)) await restore('她说拿了满分，骄傲还是 0');
 
   // 困意
   const n0 = new Date('2026-12-08T15:00:00Z');   // 上海夜里十一点
-  const d1 = Number(eng.settleState(zero(eng.newState(n0)), new Date(n0.getTime() + 3_600_000)).state.drives.drowsy);
+  const d1 = Number(eng.settleState(fresh(n0), new Date(n0.getTime() + 3_600_000)).state.drives.drowsy);
   if (!(d1 > 0)) await restore('夜里醒着一小时困意没涨');
 
   console.log(`驱力一共 ${dim.DRIVE_KEYS.length} 股：` + dim.DRIVE_KEYS.map((k) => dim.DRIVE_SHORT[k] ?? k).join('、'));
-  console.log(`吵完：不安 ${f(ins1)} → 冷十分钟 ${f(ins10)} → 半小时 ${f(ins2)} → 哄一下 ${f(ins3)} → 再过一小时 ${f(ins4)}；委屈 ${f(wr1)} → 冷十分钟 ${f(wr10)}`);
+  console.log(`吵完：不安 ${f(ins1)} → 冷十分钟 ${f(ins10)} → 半小时 ${f(ins2)} → 亲一下 ${f(ins3)} → 再过一小时 ${f(ins4)}；委屈 ${f(wr1)} → 冷十分钟 ${f(wr10)}`);
   console.log(`冷落：一小时想被需要 ${f(n1)}、委屈 ${f(w1)}；四小时委屈 ${f(qw)}、不安 ${f(qi)}、想被需要 ${f(qn)}、醋意 ${f(qj)}；她回来后委屈 ${f(qw2)}`);
   console.log(`去洗澡：半小时期待 ${f(xe)}、委屈 ${f(xw)}；一个半小时没回来，失落 ${f(xl)}；去上课不算走开`);
   console.log(`她睡觉那段：委屈 ${f(z.drives.wronged)}、不安 ${f(z.drives.insecure)}；骄傲 ${f(p)}；困意 ${f(d1)}`);
