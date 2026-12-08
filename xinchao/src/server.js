@@ -1733,7 +1733,7 @@ const server = createServer(async (request, response) => {
       request.on('close', () => { clearInterval(beat); stateStreams.delete(response); });
       return undefined;
     }
-    if (url.pathname === '/v1/turn' && request.method === 'POST') { _xcTick(Date.now()); try { _xcW(_xcFile, JSON.stringify(_xcTurns)); } catch {} return send(response, 200, { ok: true }); }
+    if (url.pathname === '/v1/turn' && request.method === 'POST') { _xcTick(Date.now()); recordConversationEvent({ sessionId: 'gateway-turn', eventId: 'turn-' + Date.now() }, 'api').catch(() => {}); try { _xcW(_xcFile, JSON.stringify(_xcTurns)); } catch {} return send(response, 200, { ok: true }); }
     if (url.pathname === '/v1/now-lines') {
       // 10-26 外接一行：POST {source, text, minutes} 挂 / 覆盖；DELETE ?source= 摘掉；GET 只列来源和到期（不回内容）
       if (request.method === 'POST') {
