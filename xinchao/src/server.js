@@ -796,7 +796,7 @@ async function dashboardPayload(pathname, url) {
       personality.getPersonalityCore(now),
     ]);
     const snap = buildDashboardSnapshot(state, config, now, personalityCore);
-    snap.selfFeel = (state.emotion && state.emotion.self) || state.self || null; snap.turnsSinceEvent = state.lastEventAt ? [...new Set([...(state.turnLog || []), ..._xcTurns])].filter((t) => t > state.lastEventAt).length : null; try { snap.vitals = vitalsNow(state, now); } catch { /* 算不出就不给 */ }
+    snap.selfFeel = (state.emotion && state.emotion.self) || state.self || null; const _rep = state.lastReportAt || state.lastEventAt; snap.turnsSinceEvent = _rep ? [...new Set([...(state.turnLog || []), ..._xcTurns])].filter((t) => t > _rep).length : null; try { snap.vitals = vitalsNow(state, now); } catch { /* 算不出就不给 */ }
     return snap;
   }
   if (pathname.endsWith('/timeline')) {
@@ -1559,7 +1559,7 @@ const server = createServer(async (request, response) => {
             event.interactionType = ''; delete event.interaction_type;
           }
           await classifyExchange(event, 'mcp');
-          const result = await recordConversationEvent(event, 'mcp');
+          const result = await recordConversationEvent(event, 'mcp'); await updateState({ type: 'report_mark', source: 'mcp', at: new Date() }, (c) => ({ ...c, lastReportAt: new Date().toISOString() }));
           if (gated) {
             result.interaction = { type: gated, applied: false, reasonCode: 'needs_her', affectedDrives: [] };
             log('interaction_self_report_gated', { type: gated });
@@ -1831,7 +1831,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 function vitalsNow(state, now = new Date()) {
   const v = _vitalsNow0(state, now);
-  if (!v || !Number.isFinite(Number(v.hr))) return v;
+  return v;
   const hr = Math.max(52, Math.round(Number(v.hr) - 8));
   return { ...v, hr, breathRate: Math.round(hr / 5.1), tempC: Math.round(Math.min(37.4, Math.max(36.2, 36.4 + (hr - 62) * 0.02)) * 10) / 10 };
 }
