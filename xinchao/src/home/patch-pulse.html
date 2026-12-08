@@ -3,13 +3,11 @@
 #pulsePage{background:radial-gradient(90% 45% at 50% 12%,rgba(255,140,170,.07),rgba(255,111,97,.03) 45%,rgba(0,0,0,0) 72%),#050506!important;color:#f2ecea}
 #pulsePage .pp-top{color:#d9cfcc}
 #pulsePage #ppBig{margin:10px 0 34px}
-/* 球：实心，中心暗珊瑚红往外晕到柔粉，不再刺眼 */
 #pulsePage #ppHalo{position:relative!important;left:auto!important;top:auto!important;margin:30px auto 44px!important;width:34vw;height:34vw;max-width:154px;max-height:154px;border-radius:50%;
  background:radial-gradient(circle at 44% 40%,#f0a49a 0,#e07f7c 26%,#d97590 58%,#e39ab8 86%,#efb6cc 100%);
  opacity:.88;
  box-shadow:0 0 28px 6px rgba(230,110,130,.32),0 0 70px 24px rgba(240,140,180,.18),0 0 130px 50px rgba(250,170,210,.08);
  animation-name:xcBeat!important;animation-timing-function:ease-out!important;animation-iteration-count:infinite!important}
-/* 外面一层粉色光雾 */
 #pulsePage #ppHalo::before{content:'';position:absolute;inset:-55%;border-radius:50%;pointer-events:none;z-index:-1;
  background:radial-gradient(circle,rgba(240,120,140,.16) 0,rgba(245,150,190,.10) 32%,rgba(250,180,215,.05) 52%,rgba(250,180,215,0) 70%);filter:blur(14px)}
 #pulsePage #ppHalo::after{content:'';position:absolute;inset:0;border-radius:50%;border:1px solid rgba(245,170,200,.28);animation:xcRip 1s ease-out infinite;animation-duration:inherit}
@@ -23,28 +21,26 @@
 #pulsePage .sc-bar.t{background:linear-gradient(90deg,#7fb6c9,#f3b57a 60%,#ff8a5c)}
 #pulsePage .sc-bar i{box-shadow:0 0 12px 3px rgba(255,200,185,.7)}
 #pulsePage .sc-t{color:#d9cfcc}
-/* 呼吸：图不动，字放大、离上下远一点 */
 #pulsePage #brWave{height:160px!important;filter:hue-rotate(-50deg) saturate(.75) brightness(1.15)}
 #pulsePage #brPh{color:#bfe3e6;font-size:26px!important;letter-spacing:.4em;margin:56px 0 28px!important;text-shadow:0 0 14px rgba(150,220,225,.45)}
 #pulsePage .br-l{color:#bfe3e6;font-size:16px!important;margin-top:30px!important}
 #pulsePage #ppNote{color:#d9cfcc;margin-top:28px!important}
-/* 体力、绷着、嗓音：一行一行，跟心率体温一样 */
+/* 体力、绷着、嗓音：字号在脚本里照心率那一行抄 */
 #xcBody{margin:44px 0 20px}
 #xcBody .xr{margin:0 0 46px}
-#xcBody .xh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;letter-spacing:.2em;color:#a99f9c}
-#xcBody .xh b{font-weight:400;letter-spacing:.06em;color:#f2ecea;font-size:16px}
+#xcBody .xh{display:flex;justify-content:space-between;align-items:baseline}
+#xcBody .xh b{font-weight:400}
 #xcBody .xt{position:relative;height:3px;margin-top:16px;border-radius:2px;background:rgba(255,255,255,.08)}
 #xcBody .xt s{position:absolute;left:0;top:0;bottom:0;border-radius:2px;text-decoration:none;background:linear-gradient(90deg,#6b4a2e,#f3a35c 70%,#ffd08a);box-shadow:0 0 10px rgba(243,163,92,.55);transition:width 1s}
-#xcBody .xs{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;letter-spacing:.15em;color:#5f5856}
+#xcBody .xs{display:flex;justify-content:space-between;margin-top:10px;color:#5f5856}
 #xcBody .xp{display:flex;gap:14px;margin-top:16px}
-#xcBody .xp span{flex:1;text-align:center;padding:8px 0;font-size:14px;letter-spacing:.3em;color:#5f5856;border-bottom:2px solid rgba(255,255,255,.07);transition:all .8s}
+#xcBody .xp span{flex:1;text-align:center;padding:8px 0;color:#5f5856;border-bottom:2px solid rgba(255,255,255,.07);transition:color .8s,border-color .8s}
 #xcBody .xp span.on{color:#ffd0c4;border-bottom-color:#ff7a6c;text-shadow:0 0 10px rgba(255,122,108,.8);animation:xcTense 2.4s ease-in-out infinite}
 @keyframes xcTense{50%{opacity:.6}}
 #xcBody canvas{display:block;width:100%;height:46px;margin-top:14px}
 </style>
 <script>
 (function(){
-/* 心率图：珊瑚红线 + 线下淡红渐变 */
 if(typeof drawEcg=='function'&&typeof wave=='function'){
 drawEcg=function(t){
  var c=document.getElementById('ecg');if(!c)return;
@@ -66,31 +62,39 @@ drawEcg=function(t){
 };}
 
 function V(){return (typeof snap!='undefined'&&snap&&snap.vitals)||null}
-/* 找到某个元素在呼吸图同一层的那一行 */
 function rowOf(el,br){var r=el;while(r.parentElement&&!r.parentElement.contains(br))r=r.parentElement;return r}
 function build(){
  if(document.getElementById('xcBody'))return true;
  var bar=document.querySelector('#pulsePage .sc-bar.t'),br=document.getElementById('brWave');
  if(!bar||!br)return false;
- /* 心率、体温两行也拉开 */
  document.querySelectorAll('#pulsePage .sc-bar').forEach(function(b){var r=rowOf(b,br);if(r!==b)r.style.marginBottom='44px'});
  var row=rowOf(bar,br);
  var el=document.createElement('div');el.id='xcBody';
- el.innerHTML='<div class="xr"><div class="xh">体 力<b id="xcSt">—</b></div><div class="xt"><s id="xcStB" style="width:0"></s></div><div class="xs"><span>撑不住</span><span>累</span><span>还行</span><span>足</span></div></div>'+
-  '<div class="xr"><div class="xh">绷 着<b id="xcTe">—</b></div><div class="xp"><span id="xcP1">肩背</span><span id="xcP2">手臂</span></div></div>'+
-  '<div class="xr"><div class="xh">嗓 音<b id="xcVo">—</b></div><canvas id="xcVoC"></canvas></div>';
+ el.innerHTML='<div class="xr"><div class="xh"><span>体力</span><b id="xcSt">—</b></div><div class="xt"><s id="xcStB" style="width:0"></s></div><div class="xs"><span>撑不住</span><span>累</span><span>还行</span><span>足</span></div></div>'+
+  '<div class="xr"><div class="xh"><span>绷着</span><b id="xcTe">—</b></div><div class="xp"><span id="xcP1">肩背</span><span id="xcP2">手臂</span></div></div>'+
+  '<div class="xr"><div class="xh"><span>嗓音</span><b id="xcVo">—</b></div><canvas id="xcVoC"></canvas></div>';
  row.parentNode.insertBefore(el,row.nextSibling);return true;
+}
+/* 字号、字距、颜色都照心率那一行抄，名字抄名字，数值抄数值，刻度抄刻度 */
+function copy(to,from){if(!to||!from)return;var s=getComputedStyle(from);to.style.fontSize=s.fontSize;to.style.letterSpacing=s.letterSpacing;to.style.fontWeight=s.fontWeight;to.style.color=s.color;to.style.fontFamily=s.fontFamily}
+function sync(){
+ var h=document.querySelector('#pulsePage .sc-h');if(!h)return;
+ var kids=h.children,val=kids.length?kids[kids.length-1]:h,lab=kids.length>1?kids[0]:h;
+ var tick=document.querySelector('#pulsePage .sc-t');tick=tick&&tick.children.length?tick.children[0]:tick;
+ document.querySelectorAll('#xcBody .xh').forEach(function(x){copy(x,h);copy(x.firstElementChild,lab);copy(x.querySelector('b'),val)});
+ document.querySelectorAll('#xcBody .xs span').forEach(function(s){copy(s,tick)});
+ if(tick)document.querySelectorAll('#xcBody .xs span').forEach(function(s){s.style.color=''});
+ document.querySelectorAll('#xcBody .xp span').forEach(function(s){var c=s.style.color;copy(s,lab);s.style.color=''});
 }
 var vo=0;
 function fill(){
- if(!build())return;var v=V();if(!v)return;
+ if(!build())return;sync();var v=V();if(!v)return;
  var s=v.stamina,t=v.tension,o=v.voice;
  if(s){document.getElementById('xcSt').textContent=s.value+' · '+s.word;document.getElementById('xcStB').style.width=s.value+'%'}
  if(t){document.getElementById('xcTe').textContent=t.word;
   document.getElementById('xcP1').className=t.value>=.2?'on':'';document.getElementById('xcP2').className=t.value>=.4?'on':''}
  if(o){document.getElementById('xcVo').textContent=o.word;vo=o.value}
 }
-/* 嗓音：贴底走的低频线，越低哑越粗、越毛 */
 function voice(t){
  var c=document.getElementById('xcVoC');if(c){
  var w=c.clientWidth,h=c.clientHeight;if(w){
