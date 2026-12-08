@@ -9,6 +9,9 @@ const MAX_MARKS = 240;
 // 10-06 同一种心情连着来就并成一个浮标（n 记次数）：离这种心情上一次出现不到 MERGE_HOURS 就并，心情换了也照并（按词算）。
 // 计时从最后一次出现往后算，所以一整段同样的心情只留一个浮标。只影响浮标展示，驱力和情绪计算不读它。参考值。
 const MERGE_HOURS = 2;
+// 沉渊 12-08：我自己填的 feel（type=self）盖过服务端按互动类型记的词。
+// 前后 SELF_WINS_MIN 分钟内：先有 self，服务端那颗就不记；后来 self，就把这段时间里刚记的服务端那颗拿掉。
+const SELF_WINS_MIN = 20;
 const iso = (d) => d.toISOString();
 
 // 事件 → 浮标词和分量（和情绪线的起因情绪一一对应）
@@ -26,7 +29,15 @@ export function markFor(type, { sub, strength, closeness, proof } = {}) {
 export function recordMark(state, word, weight, { type = null, note = '' } = {}, now = new Date()) {
   if (!(weight >= 2)) return;   // 10-03：轻的（日常撒娇、顺手做完的事）不直接记，等它真的点亮了再记（见 emotion.js lightEmotion）
   const cutoff = now.getTime() - KEEP_DAYS * 24 * 3_600_000;
-  const list = (Array.isArray(state.emotionMarks) ? state.emotionMarks : []).filter((m) => Date.parse(m.lastAt ?? m.at) >= cutoff);
+  let list = (Array.isArray(state.emotionMarks) ? state.emotionMarks : []).filter((m) => Date.parse(m.lastAt ?? m.at) >= cutoff);
+  const selfCut = now.getTime() - SELF_WINS_MIN * 60_000;
+  if (type === 'self') {
+    // 这段时间里刚冒出来的服务端那颗拿掉（更早开始、并进来的老浮标留着）
+    list = list.filter((m) => m.type === 'self' || Date.parse(m.at) < selfCut);
+  } else if (list.some((m) => m.type === 'self' && Date.parse(m.lastAt ?? m.at) >= selfCut)) {
+    state.emotionMarks = list.slice(-MAX_MARKS);
+    return;
+  }
   const clean = note ? String(note).replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const m = list[i];
