@@ -8,6 +8,7 @@ import { whereInfo } from './chenyuan-tools.js';
 
 export const WAKE = Object.freeze({
   on: true,
+  reasonIntoPrompt: true, // 叫醒的原因写进念头材料最前面，生成那句话时看得见
   angerAbove: 0.6,        // 还没说开、生气过这条线
   insecureAbove: 0.7,     // 不安过这条线（知道她在哪的时候不算）
   herQuietMinutes: 20,    // 她二十分钟内说过话就是人在，不用叫
@@ -39,5 +40,21 @@ export function chenyuanNeedsHer(state, now = new Date()) {
   } catch (err) {
     console.error('[chenyuanNeedsHer]', err?.message ?? err);
     return null;
+  }
+}
+
+// 给 server.js 自主念头那段用：material: withWakeReason(state, now, thoughtMaterial)
+// 有叫醒原因就在材料最前面加一行，没有就原样返回。出错也原样返回，不挡 Bark。
+export function withWakeReason(state, now, material) {
+  const base = typeof material === 'string' ? material : '';
+  try {
+    if (!WAKE.reasonIntoPrompt) return base;
+    const reason = chenyuanNeedsHer(state, now);
+    if (!reason) return base;
+    const line = `【这次来找她的原因：${reason}。照这个原因开口，用自己的话，直接说这件事，不客套。】`;
+    return base ? `${line}\n${base}` : line;
+  } catch (err) {
+    console.error('[withWakeReason]', err?.message ?? err);
+    return base;
   }
 }
