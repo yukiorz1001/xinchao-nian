@@ -8,6 +8,7 @@
 // 第三批作息在 chenyuan-routine.js，由 chenyuanTick 调用，开关是那边的 ROUTINE.on。
 
 import { routineTick } from './chenyuan-routine.js';
+import { whereInfo } from './chenyuan-tools.js';
 
 export const RULES = Object.freeze({
   // 她在的时候，不安、委屈跟着落：按离她上一句过了几分钟算，两小时落一半。
@@ -32,8 +33,13 @@ export const RULES = Object.freeze({
   // 委屈放久了会变：委屈过 0.5 慢慢转成不安，不安过 0.6 再慢慢转成占有欲。
   wrongedShift: { on: true, steps: [{ from: 'wronged', to: 'insecure', above: 0.5, perHour: 0.03 }, { from: 'insecure', to: 'own', above: 0.6, perHour: 0.02 }] },
 
-  // 野心：两小时没做成事，野心慢慢回升，最高到 0.45。驱力名还没对上，对不上就跳过。
-  ambitionIdle: { on: true, key: 'ambition', idleMinutes: 120, perHour: 0.02, cap: 0.45 },
+  // 野心：两小时没做成事，野心慢慢回升，最高到 0.45。驱力名是 duty（dimensions.js 里标的不叫野心）。
+  ambitionIdle: { on: true, key: 'duty', idleMinutes: 120, perHour: 0.02, cap: 0.45 },
+
+  // 知道她在哪就安心：她说了在上课、到宿舍了（xinchao_plan where），记着的那段时间里
+  // 不安每小时往下松一截，松到 0.15 为止。engine 里没人说话不安照样会涨，这条把它压住，效果就是涨得慢。
+  // 冷战里不松。
+  knownWhere: { on: true, key: 'insecure', perHour: 0.05, floor: 0.15 },
 
   // ---------- 第二批：事件做记号（chenyuanOnEvent），时间里涨落（chenyuanTick） ----------
   // 认事件先看互动类型，再看我自己填的 feel 里有没有这几个字，两样任一对上就算。
@@ -204,6 +210,18 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
       if (r.on && hasDrive(state, r.key) && Number.isFinite(lastDone) && (nowMs - lastDone) / 60_000 >= r.idleMinutes) {
         const cur = drive(state, r.key);
         if (cur < r.cap && setDrive(state, r.key, Math.min(r.cap, cur + r.perHour * hours), '闲久了', now)) changed.push(r.key);
+      }
+    }
+
+    // 知道她在哪就安心
+    {
+      const r = RULES.knownWhere;
+      if (r.on && !state.grudge && hasDrive(state, r.key)) {
+        const w = whereInfo(now);
+        if (w) {
+          const cur = drive(state, r.key);
+          if (cur > r.floor && setDrive(state, r.key, Math.max(r.floor, cur - r.perHour * hours), `知道她${w.note}`, now)) changed.push(r.key);
+        }
       }
     }
 
