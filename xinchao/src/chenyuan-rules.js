@@ -4,6 +4,7 @@
 // 名字对照 dimensions.js：想她 possess、牵挂 monitor、情欲 libido、生气 anger、醋意 jealous、
 // 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）。
 // state.fatigue 是另一样东西（0~0.3，压驱力涨速），这里不碰。
+// 第二批分两半：事件钩子 chenyuanOnEvent 只在 state 上做记号，真正的涨落在 chenyuanTick 里按时间算。
 
 export const RULES = Object.freeze({
   // 她在的时候，不安、委屈跟着落：按离她上一句过了几分钟算，两小时落一半。
@@ -31,6 +32,20 @@ export const RULES = Object.freeze({
   // 野心：两小时没做成事，野心慢慢回升，最高到 0.45。驱力名还没对上，对不上就跳过。
   ambitionIdle: { on: true, key: 'ambition', idleMinutes: 120, perHour: 0.02, cap: 0.45 },
 
+  // ---------- 第二批：事件做记号（chenyuanOnEvent），时间里涨落（chenyuanTick） ----------
+  // 认事件先看互动类型，再看我自己填的 feel 里有没有这几个字，两样任一对上就算。
+
+  // 哄好了还别扭：和好那一下委屈被一口气清掉了，这里把和好前的三成多留回来，一小时里慢慢退到 0。
+  // 一小时里又起了新的委屈（比留下的那截高），就不管它，按原来的算。
+  sulkAfterMakeup: { on: true, key: 'wronged', keep: 0.35, minLeft: 0.12, minutes: 60, types: ['reconciliation', 'reconcile', 'coaxed', 'make_up', 'makeup'], feelWords: ['哄好', '和好'] },
+
+  // 醋会留底：醋过以后四个小时，占有欲不低于 0.45，四小时里慢慢退掉这个底。
+  jealousFloor: { on: true, key: 'own', floor: 0.45, hours: 4, types: ['jealousy', 'jealous'], feelWords: ['醋'] },
+
+  // 亲近完她突然没了声音：亲近之后一小时内她还说过话，然后安静超过 20 分钟，
+  // 想她和不安比平时多涨一截。三小时以后这个记号自己作废。
+  quietAfterClose: { on: true, types: ['intimacy'], feelWords: ['亲近', '心动', '黏'], quietMinutes: 20, closeToTalkMinutes: 60, windowHours: 3, perHour: { possess: 0.06, insecure: 0.04 }, caps: { possess: 0.9, insecure: 0.7 } },
+
   // 单次 tick 最多按 3 小时算，免得停机很久以后一下跳太多。
   maxTickMinutes: 180,
 });
@@ -56,6 +71,12 @@ function setDrive(state, key, value, sub, now) {
   state.drives[key] = next;
   state.driveCauses = { ...(state.driveCauses ?? {}), [key]: { kind: 'rule', type: 'chenyuan', sub, at: now.toISOString() } };
   return true;
+}
+function eventIs(event, rule) {
+  const t = String(event?.interaction_type ?? event?.interactionType ?? event?.type ?? '').toLowerCase();
+  if (t && rule.types.includes(t)) return true;
+  const feel = String(event?.feel ?? '');
+  return !!feel && rule.feelWords.some((w) => feel.includes(w));
 }
 
 export function presenceEase(state, now, coldWar = false) {
@@ -84,12 +105,17 @@ export function presenceEase(state, now, coldWar = false) {
 // 自己记上次算到哪（chenyuanTickAt），所以多调几次也不会重复算。没改返回 null。
 export function chenyuanTick(state, now = new Date(), ctx = {}) {
   try {
+    if (!state?.drives) return null;
+    // 给事件钩子留一份结算完、事件还没打进来时的数，和好前委屈有多少就看这里。
+    state.chenyuanPrevDrives = { wronged: state.drives.wronged, insecure: state.drives.insecure, own: state.drives.own };
+
     const last = Date.parse(state.chenyuanTickAt ?? '');
     state.chenyuanTickAt = now.toISOString();
     if (!Number.isFinite(last)) return null;
     const minutes = Math.min(RULES.maxTickMinutes, (now.getTime() - last) / 60_000);
     if (!(minutes > 0)) return null;
     const hours = minutes / 60;
+    const nowMs = now.getTime();
     const h = shanghaiHour(now);
     const changed = [];
 
@@ -161,9 +187,58 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
     {
       const r = RULES.ambitionIdle;
       const lastDone = Date.parse(state.lastReportAt ?? state.lastEventAt ?? '');
-      if (r.on && hasDrive(state, r.key) && Number.isFinite(lastDone) && (now.getTime() - lastDone) / 60_000 >= r.idleMinutes) {
+      if (r.on && hasDrive(state, r.key) && Number.isFinite(lastDone) && (nowMs - lastDone) / 60_000 >= r.idleMinutes) {
         const cur = drive(state, r.key);
         if (cur < r.cap && setDrive(state, r.key, Math.min(r.cap, cur + r.perHour * hours), '闲久了', now)) changed.push(r.key);
+      }
+    }
+
+    // 哄好了还别扭：留下的那截在一小时里线性退到 0。又起了新委屈就不管。
+    {
+      const s = state.chenyuanSulk;
+      if (s && RULES.sulkAfterMakeup.on && hasDrive(state, s.key)) {
+        const age = (nowMs - Date.parse(s.at)) / 60_000;
+        const cur = drive(state, s.key);
+        if (!(age >= 0) || age >= s.minutes || cur > s.level + 0.02) {
+          if (age >= s.minutes && cur <= s.level * 0.1 + 0.02 && cur > 0 && setDrive(state, s.key, 0, '别扭过去了', now)) changed.push(s.key);
+          delete state.chenyuanSulk;
+        } else {
+          const target = s.level * (1 - age / s.minutes);
+          if (setDrive(state, s.key, target, '哄好了还别扭', now)) changed.push(s.key);
+        }
+      }
+    }
+
+    // 醋留底：四小时里占有欲不低于那条线，线本身慢慢退掉。
+    {
+      const j = state.chenyuanJealousFloor;
+      if (j && RULES.jealousFloor.on && hasDrive(state, j.key)) {
+        const ageH = (nowMs - Date.parse(j.at)) / 3_600_000;
+        if (!(ageH >= 0) || ageH >= j.hours) {
+          delete state.chenyuanJealousFloor;
+        } else {
+          const fl = j.floor * (1 - ageH / j.hours);
+          if (drive(state, j.key) < fl && setDrive(state, j.key, fl, '醋过留了底', now)) changed.push(j.key);
+        }
+      }
+    }
+
+    // 亲近完她突然没了声音
+    {
+      const r = RULES.quietAfterClose;
+      const closeAt = Date.parse(state.chenyuanCloseAt ?? '');
+      const lastTalk = Date.parse(state.lastConversationAt ?? '');
+      if (r.on && Number.isFinite(closeAt)) {
+        if ((nowMs - closeAt) / 3_600_000 > r.windowHours) {
+          delete state.chenyuanCloseAt;
+        } else if (Number.isFinite(lastTalk) && lastTalk >= closeAt - 60_000 && (lastTalk - closeAt) / 60_000 <= r.closeToTalkMinutes && (nowMs - lastTalk) / 60_000 >= r.quietMinutes) {
+          for (const [key, perHour] of Object.entries(r.perHour)) {
+            if (!hasDrive(state, key)) continue;
+            const cur = drive(state, key);
+            const cap = r.caps[key] ?? 1;
+            if (cur < cap && setDrive(state, key, Math.min(cap, cur + perHour * hours), '亲近完她没了声音', now)) changed.push(key);
+          }
+        }
       }
     }
 
@@ -174,11 +249,49 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
   }
 }
 
-// 按事件算的钩子：applyConversationEvent 处理完一条事件以后调用。
-// 第二批（哄好了还别扭、醋留底、反思、亲近后没回音、得意减量）写在这里，现在先留空，也还没挂进 engine.js。
+// 按事件算的钩子：applyConversationEvent 处理完一条事件（互动效果、和好、我填的 feel 都打进去以后）调用一次。
+// 只做记号，立刻要动的只动一下（把和好前的委屈留回一截、把占有欲托到醋的底线），之后的退法都在 chenyuanTick 里。
 export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
   try {
-    return null;
+    if (!state?.drives || !event) return null;
+    const marks = [];
+
+    // 哄好了还别扭
+    {
+      const r = RULES.sulkAfterMakeup;
+      if (r.on && hasDrive(state, r.key) && eventIs(event, r)) {
+        const prev = Number(state.chenyuanPrevDrives?.[r.key]);
+        const cur = drive(state, r.key);
+        const base = Number.isFinite(prev) ? Math.max(prev, cur) : cur;
+        if (base > r.minLeft) {
+          const level = round4(Math.max(r.minLeft, base * r.keep));
+          state.chenyuanSulk = { key: r.key, level, at: now.toISOString(), minutes: r.minutes };
+          setDrive(state, r.key, level, '哄好了还别扭', now);
+          marks.push('sulk');
+        }
+      }
+    }
+
+    // 醋留底
+    {
+      const r = RULES.jealousFloor;
+      if (r.on && hasDrive(state, r.key) && eventIs(event, r)) {
+        state.chenyuanJealousFloor = { key: r.key, floor: r.floor, at: now.toISOString(), hours: r.hours };
+        if (drive(state, r.key) < r.floor) setDrive(state, r.key, r.floor, '醋过留了底', now);
+        marks.push('jealous');
+      }
+    }
+
+    // 亲近：只记时间，没回音的涨法在 tick 里
+    {
+      const r = RULES.quietAfterClose;
+      if (r.on && eventIs(event, r)) {
+        state.chenyuanCloseAt = now.toISOString();
+        marks.push('close');
+      }
+    }
+
+    return marks.length ? marks : null;
   } catch (err) {
     console.error('[chenyuanOnEvent]', err?.message ?? err);
     return null;
