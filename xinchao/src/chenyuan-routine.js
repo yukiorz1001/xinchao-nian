@@ -33,7 +33,7 @@ export const ROUTINE = Object.freeze({
   trip: { high: { weary: 0.035, possess: 0.04 }, mid: { weary: 0.02, possess: 0.03 }, low: { weary: 0.01, possess: 0.02 }, cap: 0.9, sub: '出差' },
 
   // 她说几点回来：不自己涨 expect/letdown。engine.js 自带一套（state.expectation，到点前期待涨、过点失落涨、她来了 satisfy 清掉），
-  // 这里只把我报的 back_at 写进 state.expectation，让它那套去算，免得涨两遍。过点六小时作废。
+  // 这里只把我报的 back_at 写进 state.expectation 一次，让它那套去算，免得涨两遍。过点六小时作废。
   back: { expireHours: 6, words: '沉渊报的：她说几点回来' },
 });
 
@@ -96,7 +96,8 @@ export function routineTick(state, now = new Date(), minutes = 0) {
       bump(state, 'restraint', -s.restraintPerHour * hours, { floor: s.restraintFloor }, s.sub, now, changed);
     }
 
-    // 她说几点回来：交给 engine.js 的 state.expectation。只在我报的点和现有的不一样时写一次。
+    // 她说几点回来：交给 engine.js 的 state.expectation。
+    // 同一个 back_at 只写一次（记在 state.chenyuanBackSet）。她来了心潮删掉 expectation 以后，这里不再写回去。
     const b = backInfo();
     if (b && r.back) {
       const ms = now.getTime();
@@ -104,8 +105,9 @@ export function routineTick(state, now = new Date(), minutes = 0) {
         clearBack();
       } else {
         const until = new Date(b.at).toISOString();
-        if (state.expectation?.until !== until) {
+        if (state.chenyuanBackSet !== until) {
           state.expectation = { setAt: now.toISOString(), until, words: r.back.words };
+          state.chenyuanBackSet = until;
         }
       }
     }
