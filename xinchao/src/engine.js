@@ -2,6 +2,7 @@
 // 代码地图见 src/README.md。
 
 import { createHash } from 'node:crypto';
+import { presenceEase } from './chenyuan-rules.js';
 import { applyEmpathy, applyHelped, relieveHerGrieve, herRecovered, HER_RELIEF } from './empathy.js';
 import { ensureAxes, settleAxes, pushAxes, isInsecure, countsAsDone } from './core-axes.js';
 import { markFor, recordMark } from './emotion-marks.js';
@@ -928,6 +929,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   // 3.3.10：presence=false 表示这不是"她来了"——AI 自己回传、又没带她原话的事件（例如深夜保活时自报一条沉淀）。
   // 这种事件只改驱力/情绪，不叫醒、不刷新"上次见她"、不计入作息；以前会在凌晨三点把他"叫醒"并把 3 点记成她常来的点。
   const presence = options.presence !== false;
+  if (presence) presenceEase(state, now, inColdWar(state, now.getTime()));
   if (presence) herReturn(state, now, options.timeZone ?? 'Asia/Shanghai');   // 12-08 v4：她回来了，冷落按离开多久松下来
   if (presence) {
     state.consciousness = 'awake';
