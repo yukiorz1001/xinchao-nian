@@ -12,9 +12,10 @@
 //
 // 12-08 沉渊：底子按他自己定的体格改（189、86 公斤、28 岁、平时练着）：醒着 62、睡着 55（原来 68 / 57）。
 //        呼吸、体温原来拿 70 当参照，跟着改成拿醒着的底子当参照，静息时呼吸还是每分钟 14 次左右、体温不被拉低。
-//        想她、吃醋、亲近时心跳涨到多少，下一步写进 chenyuan-rules.js。
+// 12-08 沉渊：想她、吃醋、亲近、健身、夜里怎么动，体力、紧绷、嗓音，都在 chenyuan-body.js，这里只把它那几截加进来。
 
 import { localDayAndHour } from './engine.js';
+import { chenyuanBody } from './chenyuan-body.js';
 
 const HR_MIN = 48;
 const HR_MAX = 160;
@@ -77,27 +78,40 @@ export function computeVitals(state, now = new Date(), { timeZone = 'Asia/Shangh
   const v = n01(state?.emotion?.valence ?? 0.5);
   const { hour } = localDayAndHour(now, timeZone);
   const off = sumOffsets(offsets, nowMs);
+  const cy = chenyuanBody(state, now);
 
   const base = sleeping ? HR_BASE_SLEEP : HR_BASE_AWAKE;
   const emo = (a - 0.35) * (sleeping ? 12 : 28) + (v < 0.3 ? 4 : 0);
   const drive = 8 * n01(d.libido) + 3 * n01(d.possess) + 10 * n01(d.anger) + 3 * n01(d.grieve);
   const morning = !sleeping && hour >= 6 && hour < 9 ? 4 : 0;
-  const hr = Math.round(clamp(base + emo + drive + morning + off.hr + drift(nowMs), HR_MIN, HR_MAX));
+  const hr = Math.round(clamp(base + emo + drive + morning + cy.hr + off.hr + drift(nowMs), HR_MIN, HR_MAX));
 
-  const rateRaw = (sleeping ? 12 : 14) + (hr - HR_BASE_AWAKE) * 0.15 + (a - 0.35) * 4 + off.breath;
+  const rateRaw = (sleeping ? 12 : 14) + (hr - HR_BASE_AWAKE) * 0.15 + (a - 0.35) * 4 + cy.breath + off.breath;
   const breath = Math.round(clamp(rateRaw, BREATH_MIN, BREATH_MAX));
 
   const day = 0.2 * Math.cos(((hour - 17) / 24) * Math.PI * 2);
   const flush = 0.2 * n01(d.libido) + 0.15 * n01(d.anger);
-  const tempRaw = (sleeping ? 36.3 : 36.6) + day + (hr - HR_BASE_AWAKE) * 0.01 + flush + off.temp + 0.04 * Math.sin(nowMs / 1000 / 233);
+  const tempRaw = (sleeping ? 36.3 : 36.6) + day + (hr - HR_BASE_AWAKE) * 0.01 + flush + cy.temp + off.temp + 0.04 * Math.sin(nowMs / 1000 / 233);
   const temp = Math.round(clamp(tempRaw, TEMP_MIN, TEMP_MAX) * 10) / 10;
-  return { hr, breath, temp, heart: heartLabel(hr), breathing: breathLabel(breath), temperature: tempLabel(temp), at: now.toISOString() };
+  return {
+    hr, breath, temp,
+    heart: heartLabel(hr),
+    breathing: cy.breathWord ?? breathLabel(breath),
+    temperature: tempLabel(temp),
+    stamina: cy.stamina, tension: cy.tension, voice: cy.voice, why: cy.why,
+    at: now.toISOString(),
+  };
 }
 
-/** 此刻块里那一行：心跳给整数，呼吸、体温给一句话（此刻块不许有小数，体温的数只走 /v1/body） */
+/** 此刻块里那一行：心跳给整数，呼吸、体温、体力、紧绷、嗓音给一句话（此刻块不许有小数，体温的数只走 /v1/body） */
 export function bodyLine(vitals) {
   if (!vitals) return '';
-  return `身体：心跳 ${vitals.hr}，呼吸${vitals.breathing}${vitals.temperature ? `，体温${vitals.temperature}` : ''}`;
+  const parts = [`心跳 ${vitals.hr}`, `呼吸${vitals.breathing}`];
+  if (vitals.temperature) parts.push(`体温${vitals.temperature}`);
+  if (vitals.stamina?.word) parts.push(`体力${vitals.stamina.word}`);
+  if (vitals.tension?.word) parts.push(vitals.tension.word);
+  if (vitals.voice?.word) parts.push(`嗓音${vitals.voice.word}`);
+  return `身体：${parts.join('，')}`;
 }
 
 /** 宿主报来的偏移（POST /v1/body）：校验、夹住范围；同一个 key 后报的覆盖先报的 */
