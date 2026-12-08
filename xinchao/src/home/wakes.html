@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07081a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>沉渊 · 唤醒记录</title>
 <style>
 :root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.14)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#1b2052 0%,#10122f 45%,#07081a 100%) fixed;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+html{background:#07081a;min-height:100%}
+body{min-height:100vh;background:transparent;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,#1b2052 0%,#10122f 45%,#07081a 100%)}
 main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 50px)}
 .top{display:flex;align-items:center;justify-content:space-between}
 .back{width:44px;height:44px;border-radius:50%;border:1px solid rgba(200,190,255,.3);color:var(--fg);text-decoration:none;display:flex;align-items:center;justify-content:center;font-size:22px}
