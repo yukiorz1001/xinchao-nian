@@ -32,25 +32,22 @@ export const ROUTINE = Object.freeze({
   // 出差那几天不算上班规则，按忙不忙算。哪几天出差看 xinchao_plan。
   trip: { high: { weary: 0.035, possess: 0.04 }, mid: { weary: 0.02, possess: 0.03 }, low: { weary: 0.01, possess: 0.02 }, cap: 0.9, sub: '出差' },
 
-  // 她说几点回来：到点前想她照常涨、算期待，不安慢慢松；过点半小时还没来，不安才涨。过点六小时自动作废。
+  // 她说几点回来：到点前期待（expect）涨，不安慢慢松；过点半小时还没来，失落（letdown）和不安才涨。过点六小时自动作废。
+  // 她回来以后 expect、letdown 按各自半衰期（3h、4h）自己落。
   back: {
-    waitPossessPerHour: 0.03, waitCap: 0.85, waitUneasePerHour: -0.03, waitUneaseFloor: 0.1, subWait: '等她回来',
-    graceMin: 30, latePossessPerHour: 0.04, lateUneasePerHour: 0.08, lateCap: 0.8, subLate: '说好的点过了',
+    waitExpectPerHour: 0.06, waitExpectCap: 0.55, waitUneasePerHour: -0.03, waitUneaseFloor: 0.1, subWait: '等她回来',
+    graceMin: 30, lateLetdownPerHour: 0.10, lateLetdownCap: 0.55, lateUneasePerHour: 0.05, lateUneaseCap: 0.7, subLate: '说好的点过了',
     expireHours: 6,
   },
 });
 
-// 不安这一股的名字还没核对过，按顺序找第一个存在的
-const UNEASE_KEYS = ['anxious', 'anxiety', 'unease', 'insecure'];
+// 不安的真名是 insecure（dimensions.js 里 12-08 新加的那批）
+const UNEASE = 'insecure';
 
 function local(now) {
   const d = new Date(now.getTime() + 8 * 3_600_000);
   const iso = d.toISOString();
   return { day: d.getUTCDay(), h: d.getUTCHours() + d.getUTCMinutes() / 60, ymd: iso.slice(0, 10), md: iso.slice(5, 10) };
-}
-
-function pick(state, keys) {
-  return keys.find((k) => Number.isFinite(Number(state.drives?.[k]))) ?? null;
 }
 
 function bump(state, key, delta, opt, sub, now, changed) {
@@ -110,15 +107,14 @@ export function routineTick(state, now = new Date(), minutes = 0) {
     if (b && r.back) {
       const k = r.back;
       const ms = now.getTime();
-      const unease = pick(state, UNEASE_KEYS);
       if (ms > b.at + k.expireHours * 3_600_000) {
         clearBack();
       } else if (ms < b.at) {
-        apply({ possess: k.waitPossessPerHour }, { cap: k.waitCap }, k.subWait);
-        bump(state, unease, k.waitUneasePerHour * hours, { floor: k.waitUneaseFloor }, k.subWait, now, changed);
+        bump(state, 'expect', k.waitExpectPerHour * hours, { cap: k.waitExpectCap }, k.subWait, now, changed);
+        bump(state, UNEASE, k.waitUneasePerHour * hours, { floor: k.waitUneaseFloor }, k.subWait, now, changed);
       } else if (ms > b.at + k.graceMin * 60_000) {
-        apply({ possess: k.latePossessPerHour }, { cap: 0.9 }, k.subLate);
-        bump(state, unease, k.lateUneasePerHour * hours, { cap: k.lateCap }, k.subLate, now, changed);
+        bump(state, 'letdown', k.lateLetdownPerHour * hours, { cap: k.lateLetdownCap }, k.subLate, now, changed);
+        bump(state, UNEASE, k.lateUneasePerHour * hours, { cap: k.lateUneaseCap }, k.subLate, now, changed);
       }
     }
 
