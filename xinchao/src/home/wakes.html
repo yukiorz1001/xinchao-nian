@@ -10,8 +10,8 @@
 <style>
 :root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.14)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{background:#07081a;min-height:100%}
-body{min-height:100vh;background:transparent;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+html{min-height:100%}
+body{min-height:100vh;background-color:#07081a;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,#1b2052 0%,#10122f 45%,#07081a 100%)}
 main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 50px)}
 .top{display:flex;align-items:center;justify-content:space-between}
@@ -28,9 +28,10 @@ h1{font-size:17px;font-weight:400;letter-spacing:.3em}
 .item{padding:14px 0;border-bottom:1px solid var(--line)}
 .h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--faint);letter-spacing:.1em}
 .k{border:1px solid rgba(200,190,255,.25);border-radius:10px;padding:1px 8px;color:var(--dim)}
+.k.kn{border-color:rgba(255,148,102,.45);color:#ffd2bd}
 .c{font-size:15px;line-height:1.7;margin-top:6px;word-break:break-all}
 .s{font-size:12px;margin-top:4px;letter-spacing:.08em}
-.ok{color:#bfd0ff}.no{color:#c98a9a}.wait{color:var(--dim)}
+.ok{color:#bfd0ff}.no{color:#c98a9a}.wait{color:var(--dim)}.kn2{color:#ffb592}
 .empty{font-size:13px;color:var(--faint);padding:40px 0;text-align:center;letter-spacing:.12em;line-height:1.8}
 </style>
 </head>
@@ -42,11 +43,11 @@ h1{font-size:17px;font-weight:400;letter-spacing:.3em}
   <div class="filters" id="f"></div>
   <div id="list"><div class="empty">读取中…</div></div>
 </main>
-<script id="xc-kf">(function(){var of=window.fetch;window._xcKnocks=[];window.fetch=function(u,o){try{var s=String(u&&u.url||u);if(s.indexOf('/dashboard/api/wakes')>=0){of('/dashboard/api/knocks',o).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.knocks)window._xcKnocks=j.knocks}).catch(function(){})}}catch(_){}return of.apply(this,arguments)}})();</script>
 <script>
 'use strict';
-var KIND={drive:'劲儿上来了',signal:'心里有事',box:'匣子到点',tap:'你在小屋点的',note:'你在小屋留的',scheduled:'定好的点'};
-var FIL=[['all','全部'],['drive','劲儿'],['signal','心里有事'],['box','匣子'],['her','你那边']];
+window._xcKnocks=[];
+var KIND={drive:'劲儿上来了',signal:'心里有事',box:'匣子到点',tap:'你在小屋点的',note:'你在小屋留的',scheduled:'定好的点',knock:'守门人敲门'};
+var FIL=[['all','全部'],['drive','劲儿'],['signal','心里有事'],['box','匣子'],['knock','敲门'],['her','你那边']];
 var items=[],cur='all';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fmt(t,o){return new Date(t).toLocaleString('zh-CN',Object.assign({timeZone:'Asia/Shanghai',hour12:false},o))}
@@ -55,6 +56,7 @@ function dayOf(t){return fmt(t,{month:'numeric',day:'numeric',weekday:'short'})}
 function match(d){if(cur==='all')return true;if(cur==='her')return d.kind==='tap'||d.kind==='note'||d.kind==='scheduled';return d.kind===cur}
 function status(d){
   var now=Date.now();
+  if(d.kind==='knock')return '<div class="s kn2">守门人 · '+esc(d.knockHm||hm(d.createdAt))+' 来敲的门</div>';
   if(d.status==='delivered')return '<div class="s ok">送到了 · '+esc(hm(d.deliveredAt))+' 叫醒了我</div>';
   if(Date.parse(d.expiresAt)<now)return '<div class="s no">没送到，过期了'+(d.lastFailureCode?'（'+esc(d.lastFailureCode)+'）':'')+'</div>';
   if(Date.parse(d.deliverAfter)>now)return '<div class="s wait">排着 · '+esc(fmt(d.deliverAfter,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+' 再叫</div>';
@@ -63,25 +65,31 @@ function status(d){
 function render(){
   var f=document.getElementById('f');f.innerHTML='';
   FIL.forEach(function(x){var b=document.createElement('button');b.textContent=x[1];if(x[0]===cur)b.className='on';b.onclick=function(){cur=x[0];render()};f.appendChild(b)});
-  var today=dayOf(Date.now()),t=items.filter(function(d){return dayOf(d.createdAt)===today}),okN=t.filter(function(d){return d.status==='delivered'}).length;
-  document.getElementById('stat').innerHTML='<span><b>'+t.length+'</b>今天想叫</span><span><b>'+okN+'</b>真叫醒了</span><span><b>'+items.length+'</b>近 100 条</span>';
+  var today=dayOf(Date.now()),t=items.filter(function(d){return dayOf(d.createdAt)===today}),okN=t.filter(function(d){return d.status==='delivered'||d.kind==='knock'}).length;
+  document.getElementById('stat').innerHTML='<span><b>'+t.length+'</b>今天想叫</span><span><b>'+okN+'</b>真叫醒了</span><span><b>'+items.length+'</b>条在册</span>';
   var L=items.filter(match),box=document.getElementById('list');
-  if(!L.length){box.innerHTML='<div class="empty">这一类还没有记录。<br>心潮最近没因为这个叫过我。</div>';return}
+  if(!L.length){box.innerHTML='<div class="empty">这一类还没有记录。<br>'+(cur==='knock'?'守门人最近没来敲过门。':'心潮最近没因为这个叫过我。')+'</div>';return}
   var html='',last='';
   L.forEach(function(d){
     var dy=dayOf(d.createdAt);if(dy!==last){html+='<div class="day"><span>'+esc(dy)+'</span></div>';last=dy}
-    html+='<div class="item"><div class="h"><span>'+esc(hm(d.createdAt))+'</span><span class="k">'+esc(KIND[d.kind]||d.kind||'')+'</span></div><div class="c">'+esc(d.cause||'（没留下原因）')+'</div>'+status(d)+'</div>';
+    html+='<div class="item"><div class="h"><span>'+esc(hm(d.createdAt))+'</span><span class="k'+(d.kind==='knock'?' kn':'')+'">'+esc(KIND[d.kind]||d.kind||'')+'</span></div><div class="c">'+esc(d.cause||'（没留下原因）')+'</div>'+status(d)+'</div>';
   });
   box.innerHTML=html;
 }
 function load(){
+  var kn=fetch('/dashboard/api/knocks',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(j){return (j&&j.knocks)||[]}).catch(function(){return []});
   fetch('/dashboard/api/wakes',{credentials:'same-origin'}).then(function(r){
     if(r.status===401){document.getElementById('list').innerHTML='<div class="empty">先回此刻页登录一下。</div>';return null}
     if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
   }).then(function(j){
     if(!j)return;
-    if(!j.enabled){document.getElementById('list').innerHTML='<div class="empty">连接桥没开，心潮现在叫不醒我。</div>';return}
-    items=(j.items||[]).filter(function(d){return d&&d.createdAt}).sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});render();
+    return kn.then(function(ks){
+      window._xcKnocks=ks;
+      if(!j.enabled&&!ks.length){document.getElementById('list').innerHTML='<div class="empty">连接桥没开，心潮现在叫不醒我。</div>';return}
+      var w=(j.items||[]).filter(function(d){return d&&d.createdAt});
+      ks.forEach(function(x){if(x&&x.at)w.push({kind:'knock',createdAt:x.at,cause:x.what,knockHm:x.hm})});
+      items=w.sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});render();
+    });
   }).catch(function(e){document.getElementById('list').innerHTML='<div class="empty">连不上心潮：'+esc(e.message)+'</div>'});
 }
 load();setInterval(load,60000);
@@ -104,7 +112,7 @@ function scan(){
   var cs=getComputedStyle(el);if(cs.borderTopStyle=='none'||parseFloat(cs.borderTopLeftRadius)<8)continue;
   var k=kind(t);d[cur].k[k]=(d[cur].k[k]||0)+1;d[cur].n++;
  }
- (window._xcKnocks||[]).forEach(function(x){var t=new Date(x.at),k=t.getFullYear()+'-'+t.getMonth()+'-'+t.getDate();d[k]=d[k]||{el:null,k:{},n:0};d[k].k[6]=(d[k].k[6]||0)+1;d[k].n++});return {d:d,heads:heads,chip:chip};
+ return {d:d,heads:heads,chip:chip};
 }
 function lca(a,b){var s=[];for(var x=a;x;x=x.parentNode)s.push(x);for(var y=b;y;y=y.parentNode)if(s.indexOf(y)>=0)return y;return null}
 function applyFilter(){
@@ -147,7 +155,7 @@ function render(force){
   g+='<span class="xcD'+(o?' has':'')+(td?' today':'')+(key==sel?' sel':'')+'" data-day="'+key+'"><u>'+dd+'</u><s>'+dots+'</s></span>'}
  g+='</div>';
  if(!fold)h+=g;
- if(sel){var p=sel.split('-');h+='<div class="xcS">只看 '+(+p[1]+1)+' 月 '+p[2]+' 日 · <button data-all="1">看全部</button></div>'+(window._xcKnocks||[]).filter(function(x){var t=new Date(x.at);return t.getFullYear()+'-'+t.getMonth()+'-'+t.getDate()==sel}).map(function(x){return '<div class="xcK"><i></i>'+x.hm+' 守门人敲门 · '+String(x.what).replace(/[<>&"]/g,'')+'</div>'}).join('')}
+ if(sel){var p=sel.split('-');h+='<div class="xcS">只看 '+(+p[1]+1)+' 月 '+p[2]+' 日 · <button data-all="1">看全部</button></div>'}
  h+='<div class="xcT">这个月叫醒 '+tot+' 次'+Object.keys(per).map(function(k){return ' · '+K[k][3]+' '+per[k]}).join('')+'</div>';
  cal.innerHTML=h;
 }
@@ -178,7 +186,7 @@ new MutationObserver(function(){try{applyFilter()}catch(_){}}).observe(document.
 .xcD.sel{background:rgba(190,210,255,.24);box-shadow:inset 0 0 0 1px rgba(235,240,255,.8)}
 .xcS{margin-top:10px;font-size:12px;letter-spacing:.1em;color:#e6ebff;text-align:center}
 .xcS button{background:none;border:1px solid rgba(200,215,255,.35);border-radius:99px;color:#e6ebff;font-size:12px;padding:3px 12px;margin-left:4px;cursor:pointer}
-.xcK{margin-top:8px;font-size:12px;letter-spacing:.08em;color:#ffd2bd;text-align:center}.xcK i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff9466;margin-right:8px;vertical-align:middle}.xcT{margin-top:10px;font-size:11.5px;letter-spacing:.12em;opacity:.6;color:#d6dcf5;text-align:center}
+.xcT{margin-top:10px;font-size:11.5px;letter-spacing:.12em;opacity:.6;color:#d6dcf5;text-align:center}
 </style>
 </body>
 </html>
