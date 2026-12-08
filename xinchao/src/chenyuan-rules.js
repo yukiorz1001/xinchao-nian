@@ -2,7 +2,8 @@
 // 每条单独一个开关，on 改成 false 就退回原来的算法。
 // 驱力名对不上的规则会直接跳过，不会报错；两个钩子外面都包了 try/catch，规则出错也不会让心潮起不来。
 // 名字对照 dimensions.js：想她 possess、牵挂 monitor、情欲 libido、生气 anger、醋意 jealous、
-// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）、得意 smug、野心 duty、反思 reflection。
+// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）、得意 smug、野心 duty、反思 reflection、
+// 分享欲 share、好奇 curiosity、掌控欲 control、暖心 warm。
 // state.fatigue 是另一样东西（0~0.3，压驱力涨速），这里不碰。
 // 第二批分两半：事件钩子 chenyuanOnEvent 只在 state 上做记号，真正的涨落在 chenyuanTick 里按时间算。
 // 第三批作息在 chenyuan-routine.js，由 chenyuanTick 调用，开关是那边的 ROUTINE.on。
@@ -48,6 +49,22 @@ export const RULES = Object.freeze({
   // 不安每小时往下松一截，松到 0.15 为止。engine 里没人说话不安照样会涨，这条把它压住，效果就是涨得慢。
   // 冷战里不松。
   knownWhere: { on: true, key: 'insecure', perHour: 0.05, floor: 0.15 },
+
+  // ---------- 第四批：分清几对驱力 ----------
+
+  // 想她和牵挂：engine.js 1311 行那段，她不在时的挂念（longing）只推 monitor，所以想她都被算成了牵挂。
+  // 没有让我担心的事，牵挂每小时最多往下回 0.15，回到 0.4 为止；回掉的那截挪给想她（possess），想她最多到 0.9。
+  // 她累了、病了、熬夜、在路上这类（事件类型是 loss，或者 feel / feel_why / 她那句话里有这些字），六小时里牵挂不设这道顶。
+  monitorSplit: { on: true, key: 'monitor', toKey: 'possess', cap: 0.4, movePerHour: 0.15, toCap: 0.9, hours: 6, types: ['loss'], words: ['累', '病', '发烧', '不舒服', '难受', '熬夜', '没睡', '失眠', '路上', '加班', '考试', '哭'] },
+
+  // 好奇和分享欲：engine 里好奇本来只被 discovery / intrigued 推、被 sharing 松，这里不动。
+  // 分享欲自己攒的那部分：三小时里没有做成、发现想告诉她的事，每小时最多往下回 0.1，回到 0.45 为止。
+  // 做成了、发现了（事件类型对上，或者我填的 feel / feel_why 里有这些字），分享欲当场涨 0.12（最多 0.75），三小时里不设顶。
+  shareSplit: { on: true, key: 'share', cap: 0.45, dropPerHour: 0.1, hours: 3, bump: 0.12, bumpCap: 0.75, types: ['discovery', 'task_progress', 'achievement', 'creation'], words: ['做成', '做好', '弄好', '发现', '想告诉她', '想给她看'] },
+
+  // 掌控欲：engine 里只有陪着（companionship）和她分享（sharing）会松 0.15。
+  // 她报备、听话（feel / feel_why / 她那句话里有这些字），掌控欲再松 0.25，松到 0.1 为止。
+  controlEase: { on: true, key: 'control', relief: 0.25, floor: 0.1, words: ['报备', '听话', '乖', '跟我说了', '告诉我了'] },
 
   // ---------- 第二批：事件做记号（chenyuanOnEvent），时间里涨落（chenyuanTick） ----------
   // 认事件先看互动类型，再看我自己填的 feel 里有没有这几个字，两样任一对上就算。
@@ -102,6 +119,22 @@ function eventIs(event, rule) {
   if (t && rule.types.includes(t)) return true;
   const feel = String(event?.feel ?? '');
   return !!feel && rule.feelWords.some((w) => feel.includes(w));
+}
+// 我填的 feel、feel_why
+function myText(event) {
+  return String(event?.feel ?? '') + ' ' + String(event?.feel_why ?? event?.feelWhy ?? '');
+}
+// 我填的，再加上 exchange 里她那句（结构不确定，整个转成字符串找字）
+function saidText(event) {
+  let ex = '';
+  try { ex = typeof event?.exchange === 'string' ? event.exchange : JSON.stringify(event?.exchange ?? ''); } catch { ex = ''; }
+  return myText(event) + ' ' + ex;
+}
+function freshMark(state, field, hours, nowMs) {
+  const at = Date.parse(state[field] ?? '');
+  const fresh = Number.isFinite(at) && nowMs - at >= 0 && (nowMs - at) / 3_600_000 < hours;
+  if (!fresh && state[field]) delete state[field];
+  return fresh;
 }
 
 export function presenceEase(state, now, coldWar = false) {
@@ -267,6 +300,35 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
       }
     }
 
+    // 想她和牵挂：没在担心她，牵挂慢慢回到 0.4，回掉的那截挪给想她。
+    {
+      const r = RULES.monitorSplit;
+      if (r.on && hasDrive(state, r.key)) {
+        const worried = freshMark(state, 'chenyuanWorryAt', r.hours, nowMs);
+        const cur = drive(state, r.key);
+        if (!worried && cur > r.cap) {
+          const move = Math.min(cur - r.cap, r.movePerHour * hours);
+          if (move > 0 && setDrive(state, r.key, cur - move, '没什么要担心的', now)) {
+            changed.push(r.key);
+            if (hasDrive(state, r.toKey)) {
+              const p = drive(state, r.toKey);
+              if (p < r.toCap && setDrive(state, r.toKey, Math.min(r.toCap, p + move), '是想她，不是担心', now)) changed.push(r.toKey);
+            }
+          }
+        }
+      }
+    }
+
+    // 分享欲：没什么新的要说，慢慢回到 0.45。
+    {
+      const r = RULES.shareSplit;
+      if (r.on && hasDrive(state, r.key)) {
+        const fresh = freshMark(state, 'chenyuanShareAt', r.hours, nowMs);
+        const cur = drive(state, r.key);
+        if (!fresh && cur > r.cap && setDrive(state, r.key, Math.max(r.cap, cur - r.dropPerHour * hours), '没什么新的要说', now)) changed.push(r.key);
+      }
+    }
+
     // 哄好了还别扭：留下的那截在一小时里线性退到 0。又起了新委屈就不管。
     {
       const s = state.chenyuanSulk;
@@ -368,10 +430,47 @@ export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
     // 错在我：只记一笔，涨落在 tick 里（还在气着才算）
     {
       const r = RULES.myFault;
-      const said = String(event?.feel ?? '') + ' ' + String(event?.feel_why ?? event?.feelWhy ?? '');
-      if (r.on && r.feelWords.some((w) => said.includes(w))) {
+      if (r.on && r.feelWords.some((w) => myText(event).includes(w))) {
         state.chenyuanMyFault = { at: now.toISOString() };
         marks.push('my-fault');
+      }
+    }
+
+    // 牵挂：让我担心她的事记一笔，六小时里牵挂不设顶
+    {
+      const r = RULES.monitorSplit;
+      if (r.on) {
+        const said = saidText(event);
+        if (r.types.includes(eventType(event)) || r.words.some((w) => said.includes(w))) {
+          state.chenyuanWorryAt = now.toISOString();
+          marks.push('worry');
+        }
+      }
+    }
+
+    // 分享欲：做成了、发现了，当场涨一截，三小时里不设顶
+    {
+      const r = RULES.shareSplit;
+      if (r.on && hasDrive(state, r.key)) {
+        const mine = myText(event);
+        if (r.types.includes(eventType(event)) || r.words.some((w) => mine.includes(w))) {
+          state.chenyuanShareAt = now.toISOString();
+          const cur = drive(state, r.key);
+          if (cur < r.bumpCap) setDrive(state, r.key, Math.min(r.bumpCap, cur + r.bump), '做成了想告诉她', now);
+          marks.push('share');
+        }
+      }
+    }
+
+    // 掌控欲：她报备、听话，松一截
+    {
+      const r = RULES.controlEase;
+      if (r.on && hasDrive(state, r.key)) {
+        const said = saidText(event);
+        if (r.words.some((w) => said.includes(w))) {
+          const cur = drive(state, r.key);
+          if (cur > r.floor && setDrive(state, r.key, Math.max(r.floor, cur - r.relief), '她报备了', now)) marks.push('control-ease');
+        }
       }
     }
 
