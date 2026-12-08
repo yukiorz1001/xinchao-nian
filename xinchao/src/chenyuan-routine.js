@@ -32,17 +32,10 @@ export const ROUTINE = Object.freeze({
   // 出差那几天不算上班规则，按忙不忙算。哪几天出差看 xinchao_plan。
   trip: { high: { weary: 0.035, possess: 0.04 }, mid: { weary: 0.02, possess: 0.03 }, low: { weary: 0.01, possess: 0.02 }, cap: 0.9, sub: '出差' },
 
-  // 她说几点回来：到点前期待（expect）涨，不安慢慢松；过点半小时还没来，失落（letdown）和不安才涨。过点六小时自动作废。
-  // 她回来以后 expect、letdown 按各自半衰期（3h、4h）自己落。
-  back: {
-    waitExpectPerHour: 0.06, waitExpectCap: 0.55, waitUneasePerHour: -0.03, waitUneaseFloor: 0.1, subWait: '等她回来',
-    graceMin: 30, lateLetdownPerHour: 0.10, lateLetdownCap: 0.55, lateUneasePerHour: 0.05, lateUneaseCap: 0.7, subLate: '说好的点过了',
-    expireHours: 6,
-  },
+  // 她说几点回来：不自己涨 expect/letdown。engine.js 自带一套（state.expectation，到点前期待涨、过点失落涨、她来了 satisfy 清掉），
+  // 这里只把我报的 back_at 写进 state.expectation，让它那套去算，免得涨两遍。过点六小时作废。
+  back: { expireHours: 6, words: '沉渊报的：她说几点回来' },
 });
-
-// 不安的真名是 insecure（dimensions.js 里 12-08 新加的那批）
-const UNEASE = 'insecure';
 
 function local(now) {
   const d = new Date(now.getTime() + 8 * 3_600_000);
@@ -103,18 +96,17 @@ export function routineTick(state, now = new Date(), minutes = 0) {
       bump(state, 'restraint', -s.restraintPerHour * hours, { floor: s.restraintFloor }, s.sub, now, changed);
     }
 
+    // 她说几点回来：交给 engine.js 的 state.expectation。只在我报的点和现有的不一样时写一次。
     const b = backInfo();
     if (b && r.back) {
-      const k = r.back;
       const ms = now.getTime();
-      if (ms > b.at + k.expireHours * 3_600_000) {
+      if (ms > b.at + r.back.expireHours * 3_600_000) {
         clearBack();
-      } else if (ms < b.at) {
-        bump(state, 'expect', k.waitExpectPerHour * hours, { cap: k.waitExpectCap }, k.subWait, now, changed);
-        bump(state, UNEASE, k.waitUneasePerHour * hours, { floor: k.waitUneaseFloor }, k.subWait, now, changed);
-      } else if (ms > b.at + k.graceMin * 60_000) {
-        bump(state, 'letdown', k.lateLetdownPerHour * hours, { cap: k.lateLetdownCap }, k.subLate, now, changed);
-        bump(state, UNEASE, k.lateUneasePerHour * hours, { cap: k.lateUneaseCap }, k.subLate, now, changed);
+      } else {
+        const until = new Date(b.at).toISOString();
+        if (state.expectation?.until !== until) {
+          state.expectation = { setAt: now.toISOString(), until, words: r.back.words };
+        }
       }
     }
 
