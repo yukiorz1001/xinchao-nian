@@ -54,32 +54,41 @@ if(ch)ch.addEventListener('click',function(ev){
  if(best&&bd<=TAP){pickedKey=best.key;renderChart()}
 },true);
 
-/* 星系：只亮转到最前面（椭圆最下方）那一颗的名字和数，其余只留星点 */
+/* 星系：只亮转到正前方、最靠中间那一颗的名字和数，自转和手动拖都一样 */
 var css=document.createElement('style');
-css.textContent='.xc-lbl{transition:opacity .5s ease}.xc-lbl.xc-off{opacity:0!important}.xc-lbl.xc-on{font-weight:600}';
+css.textContent='.xc-lbl{transition:opacity .45s ease}.xc-lbl.xc-off{opacity:0!important}.xc-lbl.xc-on{opacity:1!important;font-weight:600}';
 document.head.appendChild(css);
-var focus=null,HOLD=6;
+var focus=null,HOLD=10;
+function pos(o){
+ var r=o.node.getBoundingClientRect();
+ if(!r.width&&!r.height)return null;
+ return {x:r.left+r.width/2,y:r.top+r.height/2};
+}
 function lay(){
  requestAnimationFrame(lay);
- if(typeof orbitNodes=='undefined')return;
- var best=null,bestY=-1e9,focusY=null;
+ if(typeof orbitNodes=='undefined'||!orbitNodes.length)return;
+ var list=[],sx=0,sy=0;
  orbitNodes.forEach(function(o){
-  if(!o||!o.t||o.dust)return;
+  if(!o||!o.t||!o.node||o.dust)return;
   if(!o.t.classList.contains('xc-lbl'))o.t.classList.add('xc-lbl');
-  if(o.t.style.opacity==='0')return;
-  var tr=(o.node.getAttribute('transform')||'').match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
-  if(!tr)return;
-  var Y=+tr[2];
-  if(o===focus)focusY=Y;
-  if(Y>bestY){bestY=Y;best=o}
+  var p=pos(o);if(!p)return;
+  list.push({o:o,x:p.x,y:p.y});sx+=p.x;sy+=p.y;
  });
- if(!best)return;
- if(!(focus&&focusY!=null&&focusY>=bestY-HOLD))focus=best;
- orbitNodes.forEach(function(o){
-  if(!o||!o.t||o.dust)return;
-  var on=o===focus;
-  o.t.classList.toggle('xc-off',!on);
-  o.t.classList.toggle('xc-on',on);
+ if(!list.length)return;
+ var cx=sx/list.length,cy=sy/list.length;
+ var front=list.filter(function(a){return a.y>=cy});
+ if(!front.length)front=list;
+ var best=null,bd=1e9,fd=null;
+ front.forEach(function(a){
+  var d=Math.abs(a.x-cx);
+  if(a.o===focus)fd=d;
+  if(d<bd){bd=d;best=a.o}
+ });
+ if(!(focus&&fd!=null&&fd<=bd+HOLD))focus=best;
+ list.forEach(function(a){
+  var on=a.o===focus;
+  a.o.t.classList.toggle('xc-off',!on);
+  a.o.t.classList.toggle('xc-on',on);
  });
 }
 requestAnimationFrame(lay);
