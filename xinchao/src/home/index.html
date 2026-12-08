@@ -677,27 +677,43 @@ if(ch)ch.addEventListener('click',function(ev){
  if(best&&bd<=TAP){pickedKey=best.key;renderChart()}
 },true);
 
-/* 星系：只亮转到正前方、最靠中间那一颗的名字和数，自转和手动拖都一样 */
+/* 星系：自转时只亮转到正中间那一颗；手指按住拖的时候全部显示，松手 2.5 秒后回到只亮一颗 */
 var css=document.createElement('style');
 css.textContent='.xc-lbl{transition:opacity .45s ease}.xc-lbl.xc-off{opacity:0!important}.xc-lbl.xc-on{opacity:1!important;font-weight:600}';
 document.head.appendChild(css);
-var focus=null,HOLD=10;
+var focus=null,HOLD=10,box=null,dragging=false,manualUntil=0,AFTER=2500;
 function pos(o){
  var r=o.node.getBoundingClientRect();
  if(!r.width&&!r.height)return null;
  return {x:r.left+r.width/2,y:r.top+r.height/2};
 }
+function inBox(x,y){return box&&x>=box.l-40&&x<=box.r+40&&y>=box.t-40&&y<=box.b+40}
+function down(e){
+ var t=e.touches?e.touches[0]:e;if(!t)return;
+ if(inBox(t.clientX,t.clientY)){dragging=true;manualUntil=Infinity}
+}
+function up(){if(dragging){dragging=false;manualUntil=Date.now()+AFTER}}
+document.addEventListener('pointerdown',down,true);
+document.addEventListener('touchstart',down,{capture:true,passive:true});
+['pointerup','pointercancel','touchend','touchcancel'].forEach(function(n){document.addEventListener(n,up,true)});
 function lay(){
  requestAnimationFrame(lay);
  if(typeof orbitNodes=='undefined'||!orbitNodes.length)return;
- var list=[],sx=0,sy=0;
+ var list=[],sx=0,sy=0,l=1e9,r=-1e9,t=1e9,b=-1e9;
  orbitNodes.forEach(function(o){
   if(!o||!o.t||!o.node||o.dust)return;
   if(!o.t.classList.contains('xc-lbl'))o.t.classList.add('xc-lbl');
   var p=pos(o);if(!p)return;
   list.push({o:o,x:p.x,y:p.y});sx+=p.x;sy+=p.y;
+  l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.y);b=Math.max(b,p.y);
  });
  if(!list.length)return;
+ box={l:l,r:r,t:t,b:b};
+ if(Date.now()<manualUntil){
+  focus=null;
+  list.forEach(function(a){a.o.t.classList.remove('xc-off');a.o.t.classList.remove('xc-on')});
+  return;
+ }
  var cx=sx/list.length,cy=sy/list.length;
  var front=list.filter(function(a){return a.y>=cy});
  if(!front.length)front=list;
