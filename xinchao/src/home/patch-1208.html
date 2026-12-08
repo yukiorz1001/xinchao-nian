@@ -1,0 +1,87 @@
+<script id="xc-fix1208">
+(function(){
+/* 情绪起伏：挨得近的星合成一颗，点哪儿选离手指最近的那颗 */
+var MERGE_DX=12,MERGE_DY=16,TAP=40;
+function reps(){
+ var svg=document.getElementById('chart');
+ if(!svg||typeof stars=='undefined'||!stars.length)return [];
+ var gs=svg.querySelectorAll(':scope > g'),groups=[],cur=null;
+ stars.forEach(function(s,i){
+  s._g=gs[i];
+  if(cur&&s.x-cur.last.x<MERGE_DX&&Math.abs(s.y-cur.last.y)<MERGE_DY){cur.m.push(s);cur.last=s}
+  else{cur={m:[s],last:s};groups.push(cur)}
+ });
+ return groups.map(function(c){
+  var r=c.m[c.m.length-1];
+  c.m.forEach(function(s){s._rep=r.key;if(s!==r&&s._g)s._g.style.display='none'});
+  if(c.m.length>1){
+   var n=0,words=[],whys=[];
+   c.m.forEach(function(s){n+=s.n||1;if(s.word&&words.indexOf(s.word)<0)words.push(s.word)});
+   c.m.slice().reverse().forEach(function(s){
+    if(!s.why)return;
+    var w=(words.length>1&&s.word?s.word+'：':'')+s.why;
+    if(whys.indexOf(w)<0)whys.push(w);
+   });
+   r.n=n;r.why=whys.join(' ／ ');
+  }
+  return r;
+ });
+}
+if(typeof renderChart=='function'){
+ var _rc=renderChart;
+ renderChart=function(){
+  _rc();
+  try{
+   var R=reps();if(!R.length)return;
+   var k=pickedKey,s=k?stars.find(function(x){return x.key===k}):null;
+   if(s&&s._rep!==k){pickedKey=s._rep;return renderChart()}
+   renderPick(s?s.key:R[R.length-1].key);
+  }catch(_){}
+ };
+}
+var ch=document.getElementById('chart');
+if(ch)ch.addEventListener('click',function(ev){
+ if(typeof stars=='undefined'||!stars.length)return;
+ var m=ch.getScreenCTM();if(!m)return;
+ var p=ch.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;p=p.matrixTransform(m.inverse());
+ var best=null,bd=1e9;
+ stars.forEach(function(s){
+  if(s._rep&&s._rep!==s.key)return;
+  var d=Math.hypot(s.x-p.x,(s.y-p.y)*.6);
+  if(d<bd){bd=d;best=s}
+ });
+ ev.stopPropagation();
+ if(best&&bd<=TAP){pickedKey=best.key;renderChart()}
+},true);
+
+/* 星系：标签挨着就上下错开，数大的先占位 */
+var OFF=[4,-13,21,-30,38];
+function lay(){
+ requestAnimationFrame(lay);
+ if(typeof orbitNodes=='undefined')return;
+ var L=[];
+ orbitNodes.forEach(function(o){
+  if(!o||!o.t||o.dust||o.t.style.opacity==='0')return;
+  var tr=(o.node.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+  if(!tr)return;
+  var v=+(((o.t.textContent||'').match(/·\s*(\d+)/)||[0,0])[1]);
+  L.push({o:o,X:+tr[1],Y:+tr[2],v:v});
+ });
+ L.sort(function(a,b){return b.v-a.v});
+ var placed=[];
+ L.forEach(function(l){
+  var o=l.o,t=o.t,fs=+t.getAttribute('font-size')||15,x=+t.getAttribute('x')||0,end=t.getAttribute('text-anchor')==='end';
+  if(o._wt!==t.textContent){try{o._w=t.getComputedTextLength()}catch(_){o._w=fs*4}o._wt=t.textContent}
+  var x0=l.X+(end?x-o._w:x)-2,x1=x0+o._w+4;
+  var tries=o._dy!=null?[o._dy].concat(OFF):OFF,pick=null;
+  for(var i=0;i<tries.length;i++){
+   var y=l.Y+tries[i],b={x0:x0,x1:x1,y0:y-fs*.82,y1:y+fs*.22};
+   if(!placed.some(function(q){return b.x0<q.x1&&q.x0<b.x1&&b.y0<q.y1&&q.y0<b.y1})){pick=tries[i];placed.push(b);break}
+  }
+  if(pick==null){pick=OFF[0];placed.push({x0:x0,x1:x1,y0:l.Y+4-fs*.82,y1:l.Y+4+fs*.22})}
+  o._dy=pick;t.setAttribute('y',pick);
+ });
+}
+requestAnimationFrame(lay);
+})();
+</script>
