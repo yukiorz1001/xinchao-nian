@@ -18,7 +18,7 @@ test('now-compact has header, drives in words with levels, emotion with cause, n
   state = applyConversationEvent(state, { eventId: 'a', interactionType: 'affection', sessionId: 's' }, at(0)).state;
   const now = buildNowCompact(state, at(0));
   assert.ok(now.ok);
-  assert.match(now.text, /^【心潮·此刻｜身体的天气，参考不是指令】\n/);
+  assert.match(now.text, /^【心潮·此刻｜小模型估的，对不上就信当下】\n/);
   assert.match(now.text, /驱力：想她（平[^）]*）、牵挂（平[^）]*）、分享欲（平）/);   // 3.3.7：没有轨迹就是「平」，「涌」只给顶过静息线的
   assert.match(now.text, /情绪：.*；刚才被安抚/);
   assert.doesNotMatch(now.text, /0\.\d/);

@@ -63,6 +63,16 @@ const DRIVE_PULL = Object.freeze({
   grieve: { valence: -0.35, arousal: -0.05 },
   anger:  { valence: -0.25, arousal: +0.30 },
   favored: { valence: -0.15, arousal: +0.10 },
+  // 12-08 情绪细化：新驱力也拽心情
+  jealous: { valence: -0.20, arousal: +0.15 },
+  insecure: { valence: -0.25, arousal: +0.15 },
+  wronged: { valence: -0.25, arousal: 0 },
+  letdown: { valence: -0.20, arousal: -0.05 },
+  ache: { valence: -0.15, arousal: +0.05 },
+  drowsy: { valence: 0, arousal: -0.30 },
+  warm: { valence: +0.25, arousal: +0.05 },
+  proud: { valence: +0.20, arousal: +0.10 },
+  smug: { valence: +0.15, arousal: +0.10 },
 });
 
 export function newEmotion(now = new Date()) {
@@ -127,9 +137,14 @@ function readBaseLabel(e, now = new Date()) {
 export function emotionLabel(valence, arousal) {
   const v = clamp(valence);
   const a = clamp(arousal);
+  // 12-08 情绪细化：舒服那片分出甜、满足；难受那片分出慌、闷
+  if (v >= 0.80 && a >= 0.30 && a < 0.50) return '甜';
   if (v >= 0.68 && a >= 0.50) return '雀跃';
+  if (v >= 0.78 && a < 0.30) return '满足';
   if (v >= 0.68) return '安心';
+  if (v <= 0.30 && a >= 0.62) return '慌';
   if (v <= 0.38 && a >= 0.50) return '烦躁';
+  if (v <= 0.38 && a >= 0.30) return '闷';
   if (v <= 0.38) return '低落';
   if (v >= 0.58 && a <= 0.22) return '松弛';
   if (a >= 0.62) return '紧绷';
@@ -211,6 +226,7 @@ export function emotionSummary(state, now = new Date()) {
     valence: round4(emotion.valence),
     arousal: round4(emotion.arousal),
     label: readBaseLabel(emotion, now),
+    ...emotionLayers(state, now),   // 12-08 情绪细化：secondary、desire、restraint
     shown: shownEmotion(state, now) ?? readBaseLabel(emotion, now),   // 10-02：给人看的那个词（有起因就是起因情绪）
     updatedAt: emotion.updatedAt ?? null,
     lastCause: emotion.lastCause ?? null,
@@ -262,9 +278,74 @@ export function lightEmotion(state, type, { sub, closeness, strength, proof } = 
   holdCause(state, now);
 }
 
+// 12-08 情绪细化：起因情绪认新驱力，排出主次两层，再给欲望、克制两个数。
+// 先后：刚点亮的（半小时内）> 负面（吃醋、委屈、不安、失落、生气……按强弱）> 心疼 > 想护着你 > 想要你、忍着 > 想念、等你 > 暖、得意、骄傲 > 困 > 还在寿命里的点亮。
+function causeCandidates(state, now = new Date()) {
+  const e = state?.emotion;
+  if (!e) return [];
+  const v = Number(e.valence);
+  const d = state.drives ?? {};
+  const x = (k) => Number(d[k] ?? 0) || 0;
+  const out = [];
+  const add = (word, prio, strength) => {
+    const hit = out.find((c) => c.word === word);
+    if (hit) { hit.prio = Math.max(hit.prio, prio); hit.strength = Math.max(hit.strength, strength); }
+    else out.push({ word, prio, strength });
+  };
+  const age = e.lit ? (now.getTime() - Date.parse(e.lit.at)) / 60_000 : Infinity;
+  const lit = e.lit && age >= 0 && age < (e.lit.minutes ?? LIT_MINUTES[e.lit.word] ?? 0) && v >= 0.5 ? e.lit.word : null;
+  if (lit && age < 30) add(lit, 4, 1);
+  if (v <= 0.58) {
+    for (const key of ['anger', 'grieve', 'favored']) {
+      const s0 = x(key);
+      if (s0 < 0.25) continue;
+      const s = subOf(state, key, now);
+      if (key === 'anger') add(s === '不平' ? '不平' : '生气', 3, s0);
+      if (key === 'grieve' && ['委屈', '心疼', '自责', '失落'].includes(s)) add(s, 3, s0);
+      if (key === 'grieve' && s === '分别') add('舍不得', 3, s0);
+      if (key === 'favored' && s === '吃醋') add('吃醋', 3, s0);
+    }
+    if (x('jealous') >= 0.25) add('吃醋', 3, x('jealous'));
+    if (x('wronged') >= 0.25) add('委屈', 3, x('wronged'));
+    if (x('insecure') >= 0.25) add('不安', 3, x('insecure'));
+    if (x('letdown') >= 0.25) add('失落', 3, x('letdown'));
+  }
+  if (x('ache') >= 0.25) add('心疼', 2.8, x('ache'));
+  if (x('protect') >= 0.30) add('想护着你', 2.5, x('protect'));
+  if (x('own') >= 0.35) add('想要你', 2.4, x('own'));
+  if (x('restraint') >= 0.30) add('忍着', 2.4, x('restraint'));
+  if (v <= 0.48 && x('possess') >= 0.60) add('想念', 2, x('possess'));
+  if (x('expect') >= 0.20) add('等你', 2, x('expect'));
+  if (v <= 0.55 && Number(state.axes?.security ?? 1) < 0.35) add('不安', 1, 0.35);
+  if (v >= 0.50 && x('warm') >= 0.30) add('暖', 1.5, x('warm'));
+  if (x('smug') >= 0.30) add('得意', 1.5, x('smug'));
+  if (x('proud') >= 0.25) add('骄傲', 1.5, x('proud'));
+  if (x('drowsy') >= 0.35) add('困', 1, x('drowsy'));
+  if (lit) add(lit, 0.5, 0.3);
+  return out.sort((a, b) => b.prio - a.prio || b.strength - a.strength);
+}
 function rawShown(state, now = new Date()) {
+  const top = causeCandidates(state, now)[0];
+  return top ? { word: top.word, prio: top.prio } : null;
+}
+// 副情绪：主情绪之外最强的那个起因；没有起因时，底色和主情绪不一样就拿底色
+export function emotionLayers(state, now = new Date()) {
+  const e = state?.emotion && typeof state.emotion === 'object' ? state.emotion : newEmotion(now);
+  const base = readBaseLabel(e, now);
+  const shown = shownEmotion(state, now) ?? base;
+  const next = causeCandidates(state, now).find((c) => c.word !== shown);
+  const secondary = next ? next.word : (base !== shown ? base : null);
+  const d = state?.drives ?? {};
+  const x = (k) => clamp(Number(d[k] ?? 0));
+  const desire = Math.round(clamp(x('libido') * 0.6 + x('own') * 0.4 + Math.max(0, x('possess') - 0.5) * 0.2) * 100);
+  const restraint = Math.round(x('restraint') * 100);
+  return { secondary, desire, restraint };
+}
+function rawShownOld(state, now = new Date()) {
   const e = state?.emotion;
   if (!e) return null;
+  const sf = selfFeelFresh(e, now);
+  if (sf) return { word: sf.word, prio: 5 };   // 沉渊：自己填的情绪排最前
   const v = Number(e.valence);
   const d = state.drives ?? {};
   const age = e.lit ? (now.getTime() - Date.parse(e.lit.at)) / 60_000 : Infinity;
@@ -301,6 +382,8 @@ export function holdCause(state, now = new Date()) {
 }
 
 export function shownEmotion(state, now = new Date()) {
+  const _me = state?.emotion?.self ?? state?.self;
+  if (_me?.word && _me.at && now.getTime() - Date.parse(_me.at) < (Number(_me.minutes) || 90) * 60000) return _me.word;
   const raw = rawShown(state, now);
   const held = state?.emotion?.heldCause;
   if (held && now.getTime() - Date.parse(held.since) < INERTIA.causeHoldMin * 60_000 && (!raw || raw.prio < held.prio)) return held.word;
@@ -309,6 +392,18 @@ export function shownEmotion(state, now = new Date()) {
 
 // 给上下文信封的一行。模型看到的是词和成因，数值放括号里作参考。
 export function renderEmotion(summary) {
+  if (summary && (summary.secondary || Number.isFinite(summary.desire))) return renderEmotionLayers(summary);
+  return renderEmotionOld(summary);
+}
+// 12-08 情绪细化：主情绪、副情绪、欲望、克制一行写完
+function renderEmotionLayers(summary) {
+  const cause = summary.lastCause ? '，最近一次波动来自「' + summary.lastCause + '」' : '';
+  const under = summary.secondary ? '，底下' + summary.secondary : '';
+  const nums = '愉悦=' + Number(summary.valence).toFixed(2) + ' 唤醒=' + Number(summary.arousal).toFixed(2)
+    + (Number.isFinite(summary.desire) ? ' 欲望=' + summary.desire + ' 克制=' + summary.restraint : '');
+  return '此刻情绪：' + (summary.shown ?? summary.label) + under + '（' + nums + '）' + cause;
+}
+function renderEmotionOld(summary) {
   if (!summary) return '';
   const cause = summary.lastCause ? `，最近一次波动来自「${summary.lastCause}」` : '';
   return `此刻情绪：${summary.shown ?? summary.label}（愉悦=${summary.valence.toFixed(2)} 唤醒=${summary.arousal.toFixed(2)}）${cause}`;
@@ -471,6 +566,8 @@ const A_BANDS = [[0.18, '很松'], [0.30, '松'], [0.45, '有点起伏'], [0.62,
 const FLAVOR = { libido: '身体有点想要', possess: '底下一直想她、想黏着她', monitor: '心里牵挂着', share: '有话想说', curiosity: '好奇在动', boredom: '有点闲得慌', reflection: '想安静想想', duty: '憋着股劲想做成点什么' };
 export function emotionNuance(state, now = new Date()) {
   const summary = emotionSummary(state, now);
+  const sf = selfFeelFresh(state?.emotion, now);
+  if (sf) return sf.why ? `${sf.word}（${sf.why}）` : sf.word;   // 沉渊：自己填的情绪带原因，不再拼「底下一直想她」
   const v = summary.valence; const a = summary.arousal;
   const vWord = V_BANDS.find(([edge]) => v < edge)[1];
   const aWord = A_BANDS.find(([edge]) => a < edge)[1];
@@ -478,14 +575,38 @@ export function emotionNuance(state, now = new Date()) {
   // 10-02：有起因的情绪直接写它本身，后面只补一句最强的劲儿（想念时不重复"想她"）
   if (summary.shown && summary.shown !== label) {
     const top = Object.entries(state?.drives ?? {}).filter(([k, val]) => FLAVOR[k] && Number(val) >= 0.6).sort((x, y) => Number(y[1]) - Number(x[1]))[0];
-    return [summary.shown, top && !(summary.shown === '想念' && top[0] === 'possess') ? FLAVOR[top[0]] : ''].filter(Boolean).join('，');
+    return [summary.shown, summary.secondary ? '底下' + summary.secondary : '', top && !(summary.shown === '想念' && top[0] === 'possess') ? FLAVOR[top[0]] : ''].filter(Boolean).join('，');
   }
   // 标签已经很具体（低落/烦躁/雀跃/安心/紧绷/倦）时只补一个轴；"平静/松弛"太笼统，两个轴都补
   const parts = [label];
   if (label === '平静' || label === '松弛') { if (vWord !== '平') parts[0] = `${label}${vWord}`; parts.push(aWord); }
-  else if (label === '低落' || label === '烦躁') parts.push(aWord);
-  else if (label === '安心' || label === '雀跃') { if (vWord !== '暖') parts.push(vWord); }
+  else if (['低落', '烦躁', '闷', '慌'].includes(label)) parts.push(aWord);
+  else if (['安心', '雀跃', '满足', '甜'].includes(label)) { if (vWord !== '暖') parts.push(vWord); }
   const drives = Object.entries(state?.drives ?? {}).filter(([k, val]) => FLAVOR[k] && Number(val) >= 0.6).sort((x, y) => Number(y[1]) - Number(x[1]));
   if (drives.length) parts.push(FLAVOR[drives[0][0]]);
   return parts.filter(Boolean).join('，');
+}
+
+// ── 沉渊：情绪我自己填 ──────────────────────────────
+// xinchao_event 带 feel（一个词）/ feel_why（一句原因）/ feel_strength（1–3）时，
+// 「此刻」和情绪线上直接显示这个词，盖过小模型判的；挂多久看轻重，过了时间才退回去按坐标算。
+// 不改愉悦/唤醒坐标，不动驱力，不占互动名额。
+export const SELF_FEEL_MINUTES = Object.freeze({ 1: 45, 2: 90, 3: 180 });
+export function selfFeelFresh(e, now = new Date()) {
+  const s = e?.self;
+  if (!s?.word) return null;
+  const age = (now.getTime() - Date.parse(s.at)) / 60_000;
+  return age >= 0 && age < Number(s.minutes ?? 90) ? s : null;
+}
+export function applySelfFeel(state, input = {}, now = new Date()) {
+  const word = String(input.feel ?? '').replace(/\s+/g, '').slice(0, 8);
+  if (!word) return false;
+  const e = ensureEmotion(state, now);
+  const why = String(input.why ?? '').replace(/\s+/g, ' ').replace(/\d\.\d/g, '').trim().slice(0, 40);
+  const s = [1, 2, 3].includes(Number(input.strength)) ? Number(input.strength) : 2;
+  e.self = { word, why, strength: s, at: iso(now), minutes: SELF_FEEL_MINUTES[s] };
+  e.updatedAt = iso(now);
+  recordMark(state, word, Math.max(2, s), { type: 'self', note: why }, now);
+  holdCause(state, now);
+  return true;
 }

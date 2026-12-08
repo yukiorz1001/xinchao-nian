@@ -11,7 +11,7 @@ import { DRIVE_KEYS as ALL_DRIVE_KEYS } from './dimensions.js';
 import { ensureAwareness } from './awareness.js';
 import { ensureSelfSignals } from './self-signals.js';
 import { bumpCling, clingReliefMul, pruneSubs, recordSub } from './mixed-feelings.js';
-import { INTERACTION_EMOTION, applyEmotionImpulse, blendEmotionTowardTone, emotionGrowthFactor, ensureEmotion, newEmotion, settleEmotion, lightEmotion } from './emotion.js';
+import { INTERACTION_EMOTION, applyEmotionImpulse, blendEmotionTowardTone, emotionGrowthFactor, ensureEmotion, newEmotion, settleEmotion, lightEmotion, applySelfFeel } from './emotion.js';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 // 驱力被顶到自己的静息天花板之上后，每小时松弛回来的比例（越大回落越快）。
@@ -46,6 +46,119 @@ const DRIVE_GROWTH_COUPLINGS = Object.freeze({
   monitor: [{ source: 'grieve', slope: 0.45 }],
 });
 
+// 12-08 驱力加多（12-08 v4）：看处境涨的几股。
+// 冷落：从她最后一条消息起算，只数她醒着的时间（00:30–09:30 当她在睡，不算）。
+//   40 分钟起想被需要涨；1 小时起委屈、不安涨；2 小时起涨得更快，醋意也起来；4 小时左右接近上限。她睡着时停住不涨也不退。
+//   只按过了门槛以后的那段时间涨。想她本来就一直自己涨，不用等冷落。
+// 期待：她说了等下回来（等下 15 分钟、洗澡 40、吃饭 40），给她的时间内期待涨，冷落不算；过了点还没回来，失落涨，冷落从那一刻起算。上课不算走开。
+// 冷战：架没和好（48 小时内），不安和委屈一冷下来就涨，十分钟就看得出来。
+// 被亲、被哄、被陪以后两小时内，不安和委屈不管冷战还是冷落都不自己涨。
+// 克制：生气过了 0.35 或情欲过了 0.40 还压着，就往上涨，压得越狠涨得越快，最多到 0.70。
+// 困意：夜里（22 点到 6 点）醒着就往上涨，最多到 0.75。
+const COLD_WAR_MAX_MS = 48 * 3_600_000;
+const SOOTHE_QUIET_MS = 2 * 3_600_000;
+const HER_SLEEP = { from: 30, to: 570 };   // 当地 00:30–09:30（分钟）
+const NEGLECT_RULES = {
+  needed: (h) => (h >= 2 / 3 ? { rate: 0.10, from: 2 / 3 } : null),
+  wronged: (h) => (h >= 2 ? { rate: 0.30, from: 2 } : h >= 1 ? { rate: 0.12, from: 1 } : null),
+  insecure: (h) => (h >= 2 ? { rate: 0.30, from: 2 } : h >= 1 ? { rate: 0.10, from: 1 } : null),
+  jealous: (h) => (h >= 2 ? { rate: 0.15, from: 2 } : null),
+};
+const NEGLECT_CAP = { needed: 0.70, wronged: 0.85, insecure: 0.85, jealous: 0.60 };
+const WARM_TYPES = ['affection', 'intimacy', 'companionship', 'reconciliation'];
+function localMinuteOfDay(now, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const get = (t) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return get('hour') * 60 + get('minute');
+}
+const inHerSleep = (m) => m >= HER_SLEEP.from && m < HER_SLEEP.to;
+function awakeHoursBetween(fromMs, toMs, nowMin) {
+  const spanMin = Math.min(Math.max(0, toMs - fromMs), 72 * 3_600_000) / 60_000;
+  let awake = 0;
+  for (let m = 0; m < spanMin; m += 5) {
+    const mod = (((nowMin - m) % 1440) + 1440) % 1440;
+    if (!inHerSleep(mod)) awake += Math.min(5, spanMin - m);
+  }
+  return awake / 60;
+}
+export function neglectContext(state, now, timeZone = 'Asia/Shanghai') {
+  const nowMs = now.getTime();
+  const last = Date.parse(state.lastConversationAt ?? '');
+  if (!Number.isFinite(last)) return null;
+  const nowMin = localMinuteOfDay(now, timeZone);
+  const asleepNow = inHerSleep(nowMin);
+  const until = Date.parse(state.expectation?.until ?? '');
+  if (Number.isFinite(until) && until > last) {
+    if (nowMs < until) return { mode: 'expect', hours: 0, overdueHours: 0, asleepNow };
+    return { mode: 'letdown', hours: awakeHoursBetween(until, nowMs, nowMin), overdueHours: (nowMs - until) / 3_600_000, asleepNow };
+  }
+  return { mode: 'idle', hours: awakeHoursBetween(last, nowMs, nowMin), overdueHours: 0, asleepNow };
+}
+function soothedRecently(state, nowMs) {
+  const a = Date.parse(state.conflictEpisode?.lastSootheAt ?? '');
+  const b = Date.parse(state.lastWarmAt ?? '');
+  return (Number.isFinite(a) && nowMs - a < SOOTHE_QUIET_MS) || (Number.isFinite(b) && nowMs - b < SOOTHE_QUIET_MS);
+}
+function inColdWar(state, nowMs) {
+  const ep = state.conflictEpisode;
+  const last = Date.parse(ep?.lastAt ?? '');
+  return !!(ep && !ep.reconciled && Number.isFinite(last) && nowMs - last < COLD_WAR_MAX_MS);
+}
+function pressGrowth(key, state, nowMs, isNight = false, ng = null) {
+  const dim = DIMENSIONS[key];
+  const hits = [];
+  const hush = (key === 'insecure' || key === 'wronged') && soothedRecently(state, nowMs);
+  if ((key === 'insecure' || key === 'wronged') && dim?.coldWarGrowPerHour && !hush && inColdWar(state, nowMs)) {
+    hits.push({ rate: dim.coldWarGrowPerHour, cap: dim.coldWarCap ?? 0.85 });
+  }
+  if (key === 'restraint' && dim?.pressGrowPerHour) {
+    const push = Math.max(Number(state.drives?.anger ?? 0) - 0.35, Number(state.drives?.libido ?? 0) - 0.40, 0);
+    if (push > 0) hits.push({ rate: dim.pressGrowPerHour * (1 + push * 2), cap: dim.pressCap ?? 0.70 });
+  }
+  if (key === 'drowsy' && dim?.nightGrowPerHour && isNight && state.consciousness !== 'sleeping') {
+    hits.push({ rate: dim.nightGrowPerHour, cap: dim.nightCap ?? 0.75 });
+  }
+  if (ng) {
+    if (key === 'expect' && ng.mode === 'expect') hits.push({ rate: 0.20, cap: 0.70 });
+    if (key === 'letdown' && ng.mode === 'letdown' && ng.overdueHours < 6) hits.push({ rate: 0.20, cap: 0.70 });
+    const rule = NEGLECT_RULES[key];
+    if (rule && ng.mode !== 'expect' && !hush) {
+      const r = rule(ng.hours);
+      if (r) hits.push({ rate: ng.asleepNow ? 0 : r.rate, cap: NEGLECT_CAP[key], span: Math.max(0, ng.hours - r.from) });
+    }
+  }
+  if (!hits.length) return null;
+  const top = hits.reduce((a, b) => (b.rate > a.rate ? b : a));
+  return { rate: top.rate, cap: Math.max(...hits.map((h) => h.cap)), span: top.span };
+}
+// 她说要走开一会儿：给多少分钟。说晚安、去睡觉不算（睡觉那段本来就不算冷落）；上课不算（上课她也能摸手机）。
+const LEAVE = /(等下|等会|待会|一会儿?|马上|晚点)(就|再)?(回来|找你|来|聊)|去(洗澡|洗漱|洗头|吃饭|上厕所|拿外卖|取快递|食堂)|洗完澡|吃完饭|先去|回来再/;
+function leaveMinutes(words) {
+  const w = String(words ?? '');
+  if (!w || /睡(觉|了|啦)|晚安|上课/.test(w) || !LEAVE.test(w)) return 0;
+  if (/洗澡|洗漱|洗头/.test(w)) return 40;
+  if (/吃饭|吃完|外卖|食堂/.test(w)) return 40;
+  return 15;
+}
+// 她把一件事做成了：替她骄傲
+const PROUD = /满分|第一名|考(得|的)?(很好|不错|过了|好了)|拿(到|了)(奖|证|offer|第一)|通过了|做到了|成功了|搞定了|敲(好|对)了|熬过(来|去)了|获奖|被(老师|导员)?夸/;
+// 她回来了：冷落、期待、失落按离开多久松下来
+function herReturn(state, now, timeZone) {
+  const ng = neglectContext(state, now, timeZone);
+  if (!ng) return null;
+  const d = state.drives;
+  const mul = (k, f) => { const v = Number(d[k] ?? 0); if (v > 0) d[k] = Number((v * f).toFixed(4)); };
+  const add = (k, a, cap = 0.8) => { const v = Number(d[k] ?? 0); d[k] = Number(Math.max(v, Math.min(cap, v + a)).toFixed(4)); };
+  if (ng.mode === 'expect') { mul('expect', 0.2); add('warm', 0.12); }
+  else if (ng.mode === 'letdown') { mul('expect', 0.2); mul('letdown', 0.5); add('warm', 0.05); }
+  if (ng.hours >= 0.5) {
+    const r = Math.min(0.6, 0.2 + ng.hours * 0.1);
+    mul('wronged', 1 - r); mul('insecure', 1 - r); mul('needed', 0.5); mul('jealous', 0.7); add('warm', 0.08);
+  }
+  delete state.expectation;
+  return ng;
+}
+
 export const INTERACTION_TYPES = Object.freeze([
   'companionship',
   'affection',
@@ -67,23 +180,23 @@ export const INTERACTION_TYPES = Object.freeze([
 // 松多少 = 乘 (1-relief)；relief ≥ 0.15 的那一维顺带进一段饱足平台（不长），让它落下去之后先待一会儿再慢慢涨回来。
 const INTERACTION_EFFECTS = Object.freeze({
   // 10-01 第 5 步：偏爱的满足 = 她转回来、回应他、选他（回应最轻，亲昵/和好最重）
-  companionship: { relief: { monitor: 0.18, possess: 0.06, share: 0.08, favored: 0.15 } },
-  affection: { relief: { possess: 0.22, monitor: 0.15, favored: 0.35 } },
-  intimacy: { relief: { possess: 0.45, libido: 0.55, monitor: 0.15, favored: 0.45 } },
-  sharing: { relief: { share: 0.14, favored: 0.10, curiosity: 0.10 } },   // 10-02：她讲了自己的事，想了解她的那股也松一点
-  discovery: { relief: { curiosity: 0.15, boredom: 0.12 } },
-  task_progress: { relief: { duty: 0.15 } },
+  companionship: { relief: { monitor: 0.18, possess: 0.06, share: 0.08, favored: 0.15, jealous: 0.10, insecure: 0.15, wronged: 0.10, control: 0.15, ache: 0.20, weary: 0.20 }, increase: { warm: 0.08 } },
+  affection: { relief: { possess: 0.22, monitor: 0.15, favored: 0.35, jealous: 0.30, insecure: 0.25, wronged: 0.25, ache: 0.20, weary: 0.20, needed: 0.10, own: 0.15 }, increase: { warm: 0.12, smug: 0.05 } },
+  intimacy: { relief: { possess: 0.45, libido: 0.55, monitor: 0.15, favored: 0.45, jealous: 0.40, insecure: 0.35, wronged: 0.30, restraint: 0.50, weary: 0.30, own: 0.50 }, increase: { warm: 0.10 } },
+  sharing: { relief: { share: 0.14, favored: 0.10, curiosity: 0.10, control: 0.15, needed: 0.15 }, increase: { warm: 0.08 } },   // 10-02：她讲了自己的事，想了解她的那股也松一点
+  discovery: { relief: { curiosity: 0.15, boredom: 0.12, weary: 0.10 } },
+  task_progress: { relief: { duty: 0.15, needed: 0.20 }, increase: { smug: 0.10, weary: 0.06 } },
   reflection: { relief: { reflection: 0.15 } },
   // 09-28 驱力改版第 2 步先行：负面事件的涨幅加大，一次吵架要能过「静」线（0.25），他自己感觉得到在生气
-  conflict: { increase: { anger: 0.25, grieve: 0.12 } },
-  loss: { increase: { grieve: 0.25, monitor: 0.04 } },
+  conflict: { increase: { anger: 0.25, grieve: 0.12, insecure: 0.15, wronged: 0.10, restraint: 0.10, weary: 0.05 } },
+  loss: { increase: { grieve: 0.25, monitor: 0.04, protect: 0.15, ache: 0.12, insecure: 0.05 } },
   // 09-28 第 2 步：和好要真的好大半（65% / 45%），但只在她明确松口时才走这一档（见 applyInteractionOutcome 的和好两道关）
-  reconciliation: { relief: { anger: 0.65, grieve: 0.45, monitor: 0.04, favored: 0.40 } },
+  reconciliation: { relief: { anger: 0.65, grieve: 0.45, monitor: 0.04, favored: 0.40, jealous: 0.50, insecure: 0.60, wronged: 0.60, restraint: 0.40 }, increase: { warm: 0.10 } },
   // 10-01 第 5 步：没被偏爱（吃醋 / 被晾着 / 被忘），细项随事件带来
-  slighted: { increase: { favored: 0.25 } },
+  slighted: { increase: { favored: 0.25, jealous: 0.20, insecure: 0.10, wronged: 0.12, control: 0.10, own: 0.15 } },
   // 10-02 第 6 步：共情 / 帮过了，量在 empathy.js 里算（分远近、别人那份单独记账）
-  empathy: {},
-  helped: {},
+  empathy: { increase: { ache: 0.15, protect: 0.18 } },
+  helped: { relief: { protect: 0.40, ache: 0.35, needed: 0.45 } },
   // 10-02 第 7 步：她说了半句、卖了关子、提到他不知道的她的事 → 想了解她
   intrigued: { increase: { curiosity: 0.15 } },
 });
@@ -98,7 +211,7 @@ const UNCAPPED_INTERACTIONS = new Set(['conflict', 'loss', 'reconciliation', 'sl
 // 哄：还在气时她亲昵一下，生气 10% → 15% → 20% → 25%（封顶）地软，但光靠哄最低只到 0.25（静线），原因留着。
 // 没和好时，每回落一点生气，其中三成转成难过（气慢慢变委屈）。
 export const CONFLICT_STEP = 0.7;
-export const NEG_EVENT_CAP = { anger: 0.85, grieve: 0.75, favored: 0.75 };
+export const NEG_EVENT_CAP = { anger: 0.85, grieve: 0.75, favored: 0.75, jealous: 0.80, insecure: 0.85, wronged: 0.80, ache: 0.75, protect: 0.80, own: 0.80 };
 export const SOOTHE = { first: 0.10, step: 0.05, max: 0.25, floor: 0.25 };
 export const ANGER_TO_GRIEVE = 0.3;
 export const GRUDGE_FADE = { soothedHours: 3, maxHours: 8 };
@@ -254,7 +367,7 @@ function applyInteractionOutcome(state, type, now, options = {}) {
   const used = Number(state.interactionUsage[day] ?? 0);
   const uncapped = UNCAPPED_INTERACTIONS.has(type);
   const windowMs = clamp(Number(options.interactionWindowHours ?? 4), 1, 24) * 3_600_000;
-  const maxPerWindow = clamp(Number(options.maxInteractionEffectsPerWindow ?? 8), 1, 48);
+  const maxPerWindow = clamp(Number(options.maxInteractionEffectsPerWindow ?? 40), 1, 48);
   const recent = (Array.isArray(state.interactionRecent) ? state.interactionRecent : [])
     .filter((at) => { const t = Date.parse(at); return Number.isFinite(t) && now.getTime() - t < windowMs && t <= now.getTime(); });
   if (!uncapped && recent.length >= maxPerWindow) {
@@ -288,6 +401,11 @@ function applyInteractionOutcome(state, type, now, options = {}) {
         affected.add('anger');
       }
       episode.soothes = n + 1;
+      episode.lastSootheAt = iso(now);   // 12-08：被哄过，不安、委屈这两小时不再自己涨，并跟着软一截
+      for (const k of ['insecure', 'wronged']) {
+        const v = Number(state.drives[k] ?? 0);
+        if (v > 0) { state.drives[k] = Number((v * (1 - r)).toFixed(4)); affected.add(k); }
+      }
       soothed = r;
     }
   }
@@ -406,6 +524,7 @@ function applySessionOverlay(state, event, now) {
     .sort((left, right) => Date.parse(right[1]?.updatedAt ?? '') - Date.parse(left[1]?.updatedAt ?? ''))
     .slice(0, 64);
   state.sessionOverlays = Object.fromEntries(entries);
+  state.lastEventAt = new Date().toISOString();
   return { sessionId, created };
 }
 
@@ -632,6 +751,7 @@ export function settleState(input, now = new Date(), sleepAfterMinutes = 90, opt
     }
   }
 
+  const ng = neglectContext(state, now, timeZone);   // 12-08 v4：冷落 / 期待 / 失落
   for (const key of DRIVE_KEYS) {
     const dim = DIMENSIONS[key];
     const current = Number(state.drives[key] ?? 0);
@@ -643,14 +763,22 @@ export function settleState(input, now = new Date(), sleepAfterMinutes = 90, opt
     }
 
     // 情绪型驱力（grieve/anger/favored）：没有增长项，只按半衰期往 0 回落；事件把它抬起来，时间把它放下去。
+    const press = pressGrowth(key, state, nowMs, isNight, ng);   // 12-08：冷落、期待、失落、不安、委屈、克制、困意看处境涨
+    if (press) {
+      const hrs = Math.min(elapsedHours, press.span ?? Infinity);   // 冷落只算过了门槛以后那段
+      const grown = Number(clamp(Math.max(current, Math.min(press.cap, current + press.rate * hrs))).toFixed(4));
+      if (grown !== current) changed = true;
+      state.drives[key] = grown;
+      continue;
+    }
     if (Number.isFinite(dim.decayHalfLifeHours) && dim.decayHalfLifeHours > 0) {
       const next = Number(clamp(current * Math.pow(0.5, elapsedHours / dim.decayHalfLifeHours)).toFixed(4));
       if (next !== current) changed = true;
       state.drives[key] = next;
       // 09-28：还在气（没和好）时，回落掉的生气有三成变成难过——气慢慢变成委屈
       if (key === 'anger' && state.grudge && !state.conflictEpisode?.reconciled && current > next) {
-        const g = Number(state.drives.grieve ?? 0);
-        state.drives.grieve = Number(clamp(Math.min(NEG_EVENT_CAP.grieve, g + (current - next) * ANGER_TO_GRIEVE)).toFixed(4));
+        const g = Number(state.drives.wronged ?? 0);   // 12-08：气慢慢变成的那份归委屈，不再算进难过
+        state.drives.wronged = Number(clamp(Math.min(NEG_EVENT_CAP.wronged, g + (current - next) * ANGER_TO_GRIEVE)).toFixed(4));
       }
       if (key === 'anger' && next < 0.03 && state.grudge) { delete state.grudge; changed = true; }   // 气消了就忘了在气什么
       // 不挂太久：最后一次争执之后被哄过，过了 GRUDGE_FADE.soothedHours 就翻篇；没人哄也最多挂 GRUDGE_FADE.maxHours。
@@ -800,6 +928,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   // 3.3.10：presence=false 表示这不是"她来了"——AI 自己回传、又没带她原话的事件（例如深夜保活时自报一条沉淀）。
   // 这种事件只改驱力/情绪，不叫醒、不刷新"上次见她"、不计入作息；以前会在凌晨三点把他"叫醒"并把 3 点记成她常来的点。
   const presence = options.presence !== false;
+  if (presence) herReturn(state, now, options.timeZone ?? 'Asia/Shanghai');   // 12-08 v4：她回来了，冷落按离开多久松下来
   if (presence) {
     state.consciousness = 'awake';
     state.lastConversationAt = iso(now);
@@ -852,6 +981,8 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   }
   const overlayTone = state.sessionOverlays?.[session.sessionId]?.tone;
   if (overlayTone && overlayTone !== 'neutral') blendEmotionTowardTone(state, overlayTone, now);
+  // 沉渊：情绪我自己填（feel / feel_why / feel_strength），不看互动名额、不看小模型
+  if (event.feel) applySelfFeel(state, { feel: event.feel, why: event.feelWhy, strength: event.feelStrength }, now);
 
   // Additive deltas (backward-compatible)
   for (const [key, delta] of Object.entries(event.driveDeltas ?? {})) {
@@ -887,6 +1018,18 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
     }
   }
 
+  // 12-08 v4：被亲、被哄、被陪 → 两小时内不安委屈不自己涨；她说要走开一会儿 → 开始等；她说她把事做成了 → 替她骄傲
+  if (presence && WARM_TYPES.includes(type)) state.lastWarmAt = iso(now);
+  if (presence) {
+    const words = String(event.herWords ?? event.her_words ?? '');
+    const mins = leaveMinutes(words);
+    if (mins) state.expectation = { setAt: iso(now), until: iso(new Date(now.getTime() + mins * 60_000)), words: words.slice(0, 40) };
+    if (PROUD.test(words)) {
+      const v = Number(state.drives.proud ?? 0);
+      state.drives.proud = Number(Math.min(0.8, v + 0.2).toFixed(4));
+      noteDriveCause(state, 'proud', { kind: 'interaction', type: 'proud' }, now);
+    }
+  }
   recordConversationEventFingerprint(state, eventId, type, now);
   state.revision += 1;
   return {
@@ -1184,7 +1327,7 @@ export function applyLongingNudge(input, longing = 0, now = new Date(), options 
 
 // 09-28 驱力第 2 步：「此刻」里显示的驱力 = 最强 n 瓣（过线的）+ 过线的生气/难过。
 // 以前只取最强三瓣，想她、牵挂、馋她常年更高，难过涨到 0.33 也被挤掉，他感觉不到自己委屈。
-export const NEGATIVE_DRIVES = ['anger', 'grieve', 'favored'];
+export const NEGATIVE_DRIVES = ['anger', 'grieve', 'favored', 'jealous', 'insecure', 'wronged', 'ache', 'letdown'];
 export function shownDrives(state, n = 3, line = 0.25) {
   const top = topDrives(state, n).filter((d) => Number(d.value) >= line);
   const extra = topDrives(state, DRIVE_KEYS.length)

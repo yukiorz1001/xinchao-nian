@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07081a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>沉渊 · 梦境星球</title>
+<style>
+:root{--fg:#ebe8f7;--dim:#9b98bd;--faint:#66648a;--line:rgba(200,195,240,.14)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:#07081a;color:var(--fg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body{background:radial-gradient(120% 70% at 50% 0%,#1b2052 0%,#10122f 45%,#07081a 100%) fixed;overflow-x:hidden}
+html.tone-warm body{background:radial-gradient(120% 70% at 50% 0%,#33263a 0%,#1a1424 45%,#09070f 100%) fixed}
+html.tone-pink body{background:radial-gradient(120% 70% at 50% 0%,#34204a 0%,#1a1030 45%,#090614 100%) fixed}
+html.tone-red body{background:radial-gradient(120% 70% at 50% 0%,#36121e 0%,#1a0a12 45%,#080306 100%) fixed}
+html.tone-grey body{background:radial-gradient(120% 70% at 50% 0%,#232326 0%,#121214 45%,#050506 100%) fixed}
+html.tone-grey main,html.tone-grey #reader{filter:grayscale(1)}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 22px calc(env(safe-area-inset-bottom) + 40px)}
+[hidden]{display:none!important}
+.bar{display:flex;align-items:center;justify-content:space-between}
+.back{width:40px;height:40px;border-radius:50%;border:1px solid rgba(200,190,255,.3);background:rgba(20,20,60,.4);color:var(--fg);font:inherit;font-size:20px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+.title{font-size:16px;letter-spacing:.3em;text-indent:.3em}
+.hint{text-align:center;font-size:12px;color:var(--faint);letter-spacing:.15em;margin-top:8px}
+#planet{display:block;width:calc(100% + 44px);margin:4px -22px 0;height:auto;aspect-ratio:1/.86;touch-action:none;cursor:grab}
+.sec{display:flex;align-items:center;gap:12px;margin-top:22px;font-size:13px;letter-spacing:.25em;color:var(--dim)}
+.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;letter-spacing:.2em}
+.cal-head button{background:none;border:none;color:var(--dim);font-size:20px;padding:4px 14px;cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
+.cal .w{font-size:11px;color:var(--faint);padding:4px 0}
+.cal .d{position:relative;font-size:14px;padding:9px 0 11px;border-radius:12px;color:var(--faint);cursor:pointer}
+.cal .d.has{color:var(--fg)}
+.cal .d.has::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#cbb4ff;box-shadow:0 0 6px #cbb4ff}
+.cal .d.today{border:1px solid rgba(200,190,255,.25)}
+.cal .d.on{background:rgba(140,110,230,.28)}
+.item{padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ih{font-size:12px;color:var(--faint);letter-spacing:.12em;display:flex;justify-content:space-between;align-items:center}
+.tag{border:1px solid rgba(200,190,255,.25);border-radius:10px;padding:1px 8px;color:var(--dim)}
+.wake{font-size:15px;line-height:1.7;margin-top:6px}
+.go{font-size:12px;color:var(--faint);letter-spacing:.2em;margin-top:8px}
+.empty{font-size:13px;color:var(--faint);letter-spacing:.12em;padding:14px 0}
+#reader{position:fixed;inset:0;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;background:radial-gradient(120% 70% at 50% 0%,#161a42 0%,#0c0e26 50%,#05061a 100%)}
+#reader .in{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 24px calc(env(safe-area-inset-bottom) + 48px)}
+.rmeta{font-size:12px;color:var(--faint);letter-spacing:.12em;line-height:1.8;margin-top:22px}
+.rtext{margin-top:16px}
+.rtext p{font-size:16px;line-height:2;color:#e2def3;text-indent:2em;margin-bottom:.9em}
+.box{margin-top:16px;border:1px solid rgba(200,190,255,.2);border-radius:16px;padding:14px 18px;background:rgba(30,30,80,.3)}
+.box small{display:block;font-size:12px;color:var(--dim);letter-spacing:.2em;margin-bottom:6px}
+.box div{font-size:15px;line-height:1.8}
+.sep{text-align:center;color:var(--faint);margin-top:22px}
+.exit{display:block;margin:20px auto 0;border:1px solid rgba(200,190,255,.3);background:rgba(20,20,60,.4);color:var(--fg);font:inherit;font-size:14px;letter-spacing:.3em;text-indent:.3em;padding:10px 28px;border-radius:20px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+  <div class="bar"><a class="back" href="/dashboard/home/" aria-label="回此刻">‹</a><span class="title">梦境星球</span><span style="width:40px"></span></div>
+  <div class="hint" id="hint">一场梦一颗星 · 左右拨星环 · 上下翻 · 两指缩放</div>
+  <canvas id="planet"></canvas>
+  <div class="sec"><span>月历</span></div>
+  <div class="cal-head"><button id="prev" aria-label="上个月">‹</button><span id="mon"></span><button id="next" aria-label="下个月">›</button></div>
+  <div class="cal" id="cal"></div>
+  <div id="list"></div>
+</main>
+<div id="reader" hidden><div class="in">
+  <div class="bar"><button class="back" id="rx" aria-label="退出">‹</button><span class="title">梦</span><span style="width:40px"></span></div>
+  <div id="rbody"></div>
+  <div class="sep">✦</div>
+  <button class="exit" id="rx2">退出</button>
+</div></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const TZ='Asia/Shanghai';
+const dayKey=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:TZ});
+const hm=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});
+const md=t=>new Date(t).toLocaleDateString('zh-CN',{timeZone:TZ,month:'numeric',day:'numeric'});
+function toneOf(w){w=String(w||'');if(/难过|伤心|失落|心疼|委屈|孤单|低落|难受/.test(w))return 'grey';if(/醋|生气|愤怒|烦|急|恼/.test(w))return 'red';if(/想她|心动|亲近|黏|甜|情欲|想要|喜欢/.test(w))return 'pink';if(/温暖|安心|得意|满足|开心|平静|高兴|踏实/.test(w))return 'warm';return ''}
+function applyTone(snap){const on=localStorage.getItem('cyTone')==='1';const e=(snap&&snap.emotion)||{};const t=on?toneOf(e.shown||e.label):'';document.documentElement.className=t?'tone-'+t:''}
+
+let D=[],stars=[],dust=[],phi=0,tilt=.36,zoom=1,vel=0,aim=null,hi=null,curMon='',selDay=null,lastP=[],idleAt=-1e9;
+const ROLL=-.2,CR=Math.cos(ROLL),SR=Math.sin(ROLL),TAU=Math.PI*2,SPIN=.0032;
+const RINGS=[[1.9,.30],[2.5,.14],[3.1,.22],[3.8,.12]];
+async function load(){
+  try{
+    const r=await fetch('/dashboard/api/snapshot',{credentials:'same-origin'});
+    if(r.status===401){location.href='/dashboard/home/';return}
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const snap=await r.json();applyTone(snap);
+    D=(snap.dreams||[]).filter(d=>d&&d.createdAt&&isFinite(Date.parse(d.createdAt))).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+    build();
+    const last=D[D.length-1];
+    curMon=(last?dayKey(last.createdAt):dayKey(Date.now())).slice(0,7);
+    if(!D.length)$('#hint').textContent='还没做过梦';
+    selectDay(last?dayKey(last.createdAt):null,true);
+    const h=decodeURIComponent(location.hash.slice(1));
+    if(h){const i=D.findIndex(d=>String(d.id||d.createdAt)===h);if(i>=0)openDream(i)}
+  }catch(e){$('#hint').textContent='连不上心潮：'+e.message}
+}
+function build(){
+  const n=D.length;
+  stars=D.map((d,i)=>({a:i*2.39996,r:2.1+1.6*((i*.618034+.15)%1),i,latest:i===n-1,priv:!!d.priv,day:dayKey(d.createdAt)}));
+}
+function makeDust(){dust=Array.from({length:420},()=>{const u=(Math.random()+Math.random()+Math.random())/3;return {a:Math.random()*TAU,r:1.8+u*2.1,s:Math.random()*.9+.25,o:Math.random()*.4+.08,w:Math.random()*6.28}})}
+
+const cv=$('#planet'),ctx=cv.getContext('2d');let W=0,H=0,CX=0,CY=0,S=0;
+function size(){const d=window.devicePixelRatio||1;W=cv.clientWidth||340;H=Math.round(W*.86);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);CX=W/2;CY=H/2}
+const _TI=.5,_TC=.866,_CR=.966,_SR=-.259;
+function P(r,a){const A=a+phi,x=r*Math.cos(A),y0=r*Math.sin(A),y=y0*_TI,z=y0*_TC;return {x:CX+(x*_CR-y*_SR)*S,y:CY+(x*_SR+y*_CR)*S,z}}
+function rings(front){
+  for(const [r,al] of RINGS){
+    ctx.strokeStyle='rgba(186,212,240,'+(front?al:al*.45)+')';ctx.lineWidth=r===1.9?1.2:1;
+    if(r===2.5||r===3.8)ctx.setLineDash([2,5]);else ctx.setLineDash([]);
+    ctx.beginPath();let pen=false;
+    for(let k=0;k<=120;k++){const p=P(r,k/120*TAU-phi);if((p.z>=0)===front){if(pen)ctx.lineTo(p.x,p.y);else{ctx.moveTo(p.x,p.y);pen=true}}else pen=false}
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+function dustPass(front,t){
+  for(const d of dust){const p=P(d.r,d.a);if((p.z>=0)!==front)continue;if(!front&&Math.hypot(p.x-CX,p.y-CY)<S*.98)continue;
+    const tw=.65+.35*Math.sin(t/900+d.w);ctx.globalAlpha=d.o*tw*(front?1:.5);ctx.beginPath();ctx.arc(p.x,p.y,d.s*(.8+.2*zoom),0,TAU);ctx.fill()}
+  ctx.globalAlpha=1;
+}
+function starPass(front,out){
+  for(const s of stars){
+    const p=P(s.r,s.a);if((p.z>=0)!==front)continue;
+    if(!front&&Math.hypot(p.x-CX,p.y-CY)<S*.98)continue;
+    const sel=hi===s.i,a=front?1:.4;
+    const col=s.latest?'170,236,240':s.priv?'128,140,168':'214,230,250';
+    const rr=(sel?4.2:s.latest?3.6:2.7)*(.8+.2*zoom)*(front?1:.8);
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,rr*6);g.addColorStop(0,'rgba('+col+','+(.75*a)+')');g.addColorStop(.35,'rgba('+col+','+(.22*a)+')');g.addColorStop(1,'rgba('+col+',0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,rr*6,0,TAU);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,'+a+')';ctx.beginPath();ctx.arc(p.x,p.y,rr*.6,0,TAU);ctx.fill();
+    if(sel){ctx.strokeStyle='rgba(255,255,255,'+(.6*a)+')';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,rr*2.6,0,TAU);ctx.stroke();ctx.fillStyle='rgba(232,228,250,'+a+')';ctx.font='12px -apple-system,"PingFang SC",sans-serif';ctx.textAlign='center';ctx.fillText(md(D[s.i].createdAt),p.x,p.y-rr*3.4)}
+    out.push({X:p.x,Y:p.y,s});
+  }
+}
+function planet(){
+  let g=ctx.createRadialGradient(CX,CY,S*.5,CX,CY,S*3.8);
+  g.addColorStop(0,'rgba(150,190,235,.46)');g.addColorStop(.22,'rgba(130,170,225,.22)');g.addColorStop(.5,'rgba(110,150,215,.08)');g.addColorStop(1,'rgba(100,140,210,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  g=ctx.createRadialGradient(CX-S*.28,CY-S*.32,S*.04,CX,CY,S*1.04);
+  g.addColorStop(0,'rgba(246,250,255,1)');g.addColorStop(.32,'rgba(196,222,246,.97)');g.addColorStop(.72,'rgba(120,168,214,.96)');g.addColorStop(1,'rgba(34,70,120,1)');
+  ctx.save();ctx.shadowColor='rgba(150,200,240,.95)';ctx.shadowBlur=S*.9;ctx.fillStyle=g;ctx.beginPath();ctx.arc(CX,CY,S,0,TAU);ctx.fill();ctx.restore();
+  g=ctx.createRadialGradient(CX,CY,S*.78,CX,CY,S*1.3);g.addColorStop(0,'rgba(180,215,245,0)');g.addColorStop(.45,'rgba(190,222,248,.34)');g.addColorStop(1,'rgba(180,215,245,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(CX,CY,S*1.3,0,TAU);ctx.fill();
+}
+function decoRings(){ctx.save();[[1.5,.42,18,.26,[2,5]],[2.3,.36,-14,.18,[]],[3.1,.3,-8,.15,[1,6]],[4.2,.28,-18,.1,[]]].forEach(o=>{ctx.beginPath();ctx.setLineDash(o[4]);ctx.strokeStyle='rgba(200,225,250,'+o[3]+')';ctx.lineWidth=.8;ctx.ellipse(CX,CY,o[0]*S,o[0]*S*o[1],o[2]*Math.PI/180,0,TAU);ctx.stroke()});ctx.setLineDash([]);ctx.restore()}
+function draw(t){
+  if(!W)return;S=W*.12*zoom;ctx.clearRect(0,0,W,H);const out=[];
+  ctx.fillStyle='#fff';dustPass(false,t);rings(false);starPass(false,out);
+  decoRings();planet();
+  rings(true);ctx.fillStyle='#fff';dustPass(true,t);starPass(true,out);
+  lastP=out;
+}
+const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
+function aimAt(i){const s=stars[i];if(!s)return;aim=Math.PI/2-s.a;vel=0;idleAt=performance.now()}
+
+const ptr=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});aim=null;vel=0;
+  if(ptr.size===1)drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false};
+  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom};drag=null}});
+cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptr.size>=2){const [a,b]=[...ptr.values()];zoom=Math.max(.7,Math.min(1.9,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));return}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true;const d=-dx*.009;phi+=d;vel=d;tilt=Math.max(.06,Math.min(1.05,tilt+dy*.004))}});
+function up(e){if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);idleAt=performance.now();
+  if(drag&&!drag.moved&&performance.now()-drag.t<400){vel=0;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=26;for(const p of lastP){const d=Math.hypot(p.X-x,p.Y-y);if(d<bd){bd=d;best=p}}if(best){selectDay(best.s.day,false);hi=best.s.i;openDream(best.s.i)}}
+  if(ptr.size<2)pinch=null;if(!ptr.size)drag=null}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(1.9,zoom*(e.deltaY<0?1.08:.93)))},{passive:false});
+
+function renderCal(){
+  const [y,m]=curMon.split('-').map(Number);$('#mon').textContent=y+' 年 '+m+' 月';
+  const first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),days=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const has=new Set(stars.map(s=>s.day)),today=dayKey(Date.now());
+  let h='日一二三四五六'.split('').map(w=>'<div class="w">'+w+'</div>').join('');
+  for(let i=0;i<first;i++)h+='<div></div>';
+  for(let d=1;d<=days;d++){const k=curMon+'-'+String(d).padStart(2,'0');h+='<div class="d'+(has.has(k)?' has':'')+(k===today?' today':'')+(k===selDay?' on':'')+'" data-k="'+k+'">'+d+'</div>'}
+  $('#cal').innerHTML=h;$('#cal').querySelectorAll('.d').forEach(n=>{n.onclick=()=>selectDay(n.dataset.k,true)});
+}
+function shift(k){let [y,m]=curMon.split('-').map(Number);m+=k;if(m<1){m=12;y--}if(m>12){m=1;y++}curMon=y+'-'+String(m).padStart(2,'0');renderCal()}
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+function selectDay(k,turn){
+  selDay=k;if(k)curMon=k.slice(0,7);renderCal();
+  const idx=stars.filter(s=>s.day===k).map(s=>s.i);
+  if(idx.length){hi=idx[idx.length-1];if(turn)aimAt(hi)}else hi=null;
+  const L=$('#list');
+  if(!k){L.innerHTML='<div class="empty">还没做过梦</div>';return}
+  const p=k.split('-');let h='<div class="sec"><span>'+(+p[1])+' 月 '+(+p[2])+' 日</span></div>';
+  h+=idx.length?idx.map(item).join(''):'<div class="empty">这天没做梦</div>';
+  L.innerHTML=h;L.querySelectorAll('.item').forEach(n=>{n.onclick=()=>openDream(+n.dataset.i)});
+}
+function item(i){const d=D[i];const w=d.priv?'这一场我自己留着。':(d.wake||d.residue||d.gist||d.summary||'');return '<div class="item" data-i="'+i+'"><div class="ih"><span>'+esc(hm(d.createdAt))+'</span>'+(d.image&&!d.priv?'<span class="tag">'+esc(d.image)+'</span>':'')+'</div><div class="wake">'+esc(w)+'</div>'+(d.priv?'':'<div class="go">读这场梦 ›</div>')+'</div>'}
+function box(t,v){return '<div class="box"><small>'+esc(t)+'</small><div>'+esc(v)+'</div></div>'}
+function openDream(i){
+  const d=D[i];if(!d)return;hi=i;aimAt(i);
+  const meta=[md(d.createdAt)+' '+hm(d.createdAt)];
+  if(d.image&&!d.priv)meta.push('意象 · '+d.image);
+  if(typeof d.mood==='string'&&d.mood&&!d.priv)meta.push('醒来心情 · '+d.mood);
+  let h='<div class="rmeta">'+meta.map(esc).join(' · ')+'</div>';
+  if(d.priv){h+='<div class="rtext"><p>这一场我自己留着。</p></div>'}
+  else{
+    const paras=String(d.dream||d.text||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    h+='<div class="rtext">'+(paras.length?paras.map(p=>'<p>'+esc(p)+'</p>').join(''):'<p>这场梦没留下正文。</p>')+'</div>';
+    const wake=d.wake||d.residue,gist=d.gist||d.summary;
+    if(wake)h+=box('醒来以后',wake);
+    if(gist&&gist!==wake)h+=box('一句话',gist);
+  }
+  $('#rbody').innerHTML=h;$('#reader').hidden=false;$('#reader').scrollTop=0;document.body.style.overflow='hidden';
+  history.replaceState(null,'','#'+encodeURIComponent(String(d.id||d.createdAt)));
+}
+function closeDream(){$('#reader').hidden=true;document.body.style.overflow='';history.replaceState(null,'',location.pathname)}
+$('#rx').onclick=closeDream;$('#rx2').onclick=closeDream;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#reader').hidden)closeDream()});
+
+const sky=$('#sky'),sc=sky.getContext('2d');let dots=[];
+function sizeSky(){const d=window.devicePixelRatio||1;sky.width=innerWidth*d;sky.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);dots=Array.from({length:Math.round(innerWidth*innerHeight/2800)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.4+Math.random()*1.2}))}
+function frame(t){
+  sc.clearRect(0,0,innerWidth,innerHeight);sc.fillStyle='#fff';
+  for(const s of dots){sc.globalAlpha=.15+.4*(.5+.5*Math.sin(t/1000*s.s+s.p));sc.beginPath();sc.arc(s.x,s.y,s.r,0,6.283);sc.fill()}
+  sc.globalAlpha=1;
+  if(aim!=null){const d=angDiff(phi,aim);phi+=d*.08;if(Math.abs(d)<.002)aim=null}
+  else if(!ptr.size){
+    if(t-idleAt>5000)vel+=(SPIN-vel)*.03;else vel*=.95;
+    phi+=vel;
+  }
+  if($('#reader').hidden)draw(t);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{sizeSky();size()});
+makeDust();sizeSky();size();requestAnimationFrame(frame);
+load();
+</script>
+</body>
+</html>

@@ -181,6 +181,14 @@ export const XINCHAO_TOOLS = [
           maxLength: 1500,
           description: '可选：这轮对话的一小段（她说的 + 你回的），没填 interaction_type 时服务端据此判类型和氛围。只走这一跳，不落盘。',
         },
+        feel: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 8,
+          description: '可选，你自己填：此刻真实的情绪，一个词（如 吃醋、占有欲、心疼、牵挂、想她、安心、委屈、得意、慌）。填了「此刻」和情绪线就以它为准，小模型判的只作参考；不占互动名额。',
+        },
+        feel_why: { type: 'string', maxLength: 60, description: '可选，配合 feel：一句原因（≤40 字），情绪线上点开那颗星能看到。' },
+        feel_strength: { type: 'integer', minimum: 1, maximum: 3, description: '可选，配合 feel：1 轻（挂 45 分钟）、2 中（90 分钟，默认）、3 重（3 小时）。' },
       },
       required: ['event_id'],
       additionalProperties: false,
@@ -550,6 +558,9 @@ function eventArgs(args = {}, fallbackSessionId = '') {
     sub: ['生气', '不满', '不甘心', '失落', '委屈', '分别', '吃醋', '被晾着', '被忘', '心疼', '不平', '想帮忙', '替人高兴', '自责', '想了解她', '害羞'].includes(args.sub) ? args.sub : undefined,   // 09-30 第 4 步细项；10-01/02 偏爱、共情
     closeness: ['her', 'family', 'known', 'stranger'].includes(args.closeness) ? args.closeness : undefined,
     who: String(args.who ?? '').replace(/\s+/g, ' ').trim().slice(0, 20) || undefined,
+    feel: String(args.feel ?? '').replace(/\s+/g, '').slice(0, 8) || undefined,   // 沉渊：情绪我自己填
+    feelWhy: String(args.feel_why ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || undefined,
+    feelStrength: [1, 2, 3].includes(Number(args.feel_strength)) ? Number(args.feel_strength) : undefined,
   };
 }
 

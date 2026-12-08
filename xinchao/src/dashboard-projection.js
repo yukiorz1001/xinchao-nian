@@ -9,6 +9,8 @@ import { driveSub } from './mixed-feelings.js';
 import { buildConnectionDiagnostics } from './connection-diagnostics.js';
 import { emotionSummary } from './emotion.js';
 import { awarenessSummary } from './awareness.js';
+import { thinkingOf } from './thinking.js';
+import { emotionLayers } from './emotion.js';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, Number(value) || 0));
 
@@ -104,15 +106,19 @@ function projectedDreams(state, includePrivateText, limit = 12) {
       hasResidue: Boolean(compact(dream?.residue)),
       hasSummary: Boolean(summary),
       hasAwareness: Boolean(compact(dream?.awareness)),
+      priv: Boolean(dream?.priv),
       lucidity,
       // 3.3：醒来心情公开（只是两个数），意象随正文挂私密门
       mood: dream?.mood && Number.isFinite(Number(dream.mood.valence)) ? { valence: Number(clamp(dream.mood.valence).toFixed(3)), arousal: Number(clamp(dream.mood.arousal).toFixed(3)) } : null,
-      ...(includePrivateText ? {
+      ...(includePrivateText && !dream?.priv ? {
         image: compact(dream?.image, 24) || null,
         dream: compact(dream?.dream, 4000) || null,
         summary,
         residue: compact(dream?.residue, 1200) || null,
         awareness: compact(dream?.awareness, 1200) || null,
+        gist: compact(dream?.gist, 200) || null,
+        wake: compact(dream?.wake, 80) || null,
+        from: Array.isArray(dream?.from) ? dream.from.slice(0, 12) : [],
       } : {}),
     };
   });
@@ -190,10 +196,14 @@ export function buildDashboardSnapshot(state = {}, config = {}, now = new Date()
     stamen: { security: Number(state.axes?.security ?? AXES.baseline.security), confidence: Number(state.axes?.confidence ?? AXES.baseline.confidence), mood: moodOf(state), baseline: AXES.baseline },
     emotion: {
       ...emotionSummary(state, generatedAt),
-      journal: (Array.isArray(state.emotionJournal) ? state.emotionJournal : []).slice(-48),
+      journal: (Array.isArray(state.emotionJournal) ? state.emotionJournal : []).slice(-600),
       days: state.emotionDays && typeof state.emotionDays === 'object' ? state.emotionDays : {},
       // 10-03 潮汐带浮标：最近 24 小时有起因的情绪；原话只在开了私密文字时给
+      ...(() => { try { return emotionLayers(state, generatedAt); } catch { return {}; } })(),
+      thinking: (() => { try { return thinkingOf(state, generatedAt, { includePrivateText: Boolean(config.dashboard?.includePrivateText) }); } catch { return null; } })(),
       marks: recentMarks(state, generatedAt, { includePrivateText: Boolean(config.dashboard?.includePrivateText) }),
+      // 沉渊：小屋的情绪起伏要看三天、两周，浮标给满心潮存着的七天
+      marksWeek: (Array.isArray(state.emotionMarks) ? state.emotionMarks : []).map((m) => ({ at: m.at, lastAt: m.lastAt ?? null, word: m.word, n: m.n ?? 1, why: (config.dashboard?.includePrivateText && m.note) || '' })),
     },
     // 10-03 矛盾：正在拧着的那一场（收掉的不给）
     mixed: state.selfSignals?.mixed && !state.selfSignals.mixed.capped ? { id: state.selfSignals.mixed.id, name: state.selfSignals.mixed.name, since: state.selfSignals.mixed.since } : null,

@@ -198,6 +198,7 @@ export function recordContextDelivery(input, {
     digest,
     deliveredAt: new Date(deliveredAt).toISOString(),
   };
+  { const _tl = Array.isArray(state.turnLog) ? state.turnLog.slice() : []; const _ts = new Date(deliveredAt).toISOString(); if (_tl.length && Date.parse(_ts) - Date.parse(_tl[_tl.length - 1]) < 20000) _tl[_tl.length - 1] = _ts; else _tl.push(_ts); state.turnLog = _tl.slice(-300); }
   const entries = Object.entries(state.contextDeliveries)
     .sort((left, right) => Date.parse(right[1]?.deliveredAt ?? '') - Date.parse(left[1]?.deliveredAt ?? ''))
     .slice(0, Math.max(4, Number(maxEntries) || 64));
@@ -416,7 +417,7 @@ export function grudgeLine(state, now = new Date()) {
 export function buildNowCompact(state, now = new Date(), { timeZone = 'Asia/Shanghai', boxCount = 0, boxSurfaced = 0, boxSurfacedIds = [], boxStale = 0, awarenessReviewWeekday = 0, body = '', extra = [], labelBasis = false, axesSeenToday = false, memoryCauses = null } = {}) {
   const sanity = nowSanity(state, now);
   if (!sanity.ok) return { ok: false, reason: sanity.reason, text: '', lines: 0, counts: {}, digest: '', revision: Number(state?.revision ?? 0), generatedAt: now.toISOString() };
-  const lines = ['【心潮·此刻｜身体的天气，参考不是指令】'];
+  const lines = ['【心潮·此刻｜小模型估的，对不上就信当下】'];
   const counts = {};
   if (state.consciousness === 'sleeping') lines.push('睡着（她来了才算醒）');
   else if (state.pendingAwareness && now.getTime() - Date.parse(state.pendingAwareness.createdAt ?? '') < 45 * 60_000) lines.push('刚醒');   // 3.3.10：醒来 45 分钟内才算刚醒（以前两小时，聊着聊着一直"刚醒"）

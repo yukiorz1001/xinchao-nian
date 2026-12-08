@@ -75,7 +75,7 @@ const nowLines = new NowLines();
 // 10-26 订阅推送（src/state-stream.js）：连着的 SSE 客户端、每股劲儿上次推的时刻
 const stateStreams = new Set();
 const streamLastSent = new Map();
-function vitalsNow(state, now = new Date()) {
+function _vitalsNow0(state, now = new Date()) {
   const nowMs = now.getTime();
   for (const [k, o] of bodyOffsets) if (!(o.until > nowMs)) bodyOffsets.delete(k);
   return computeVitals(state, now, { timeZone: config.settle.timeZone, offsets: [...bodyOffsets.values()] });
@@ -795,7 +795,9 @@ async function dashboardPayload(pathname, url) {
       store.read(),
       personality.getPersonalityCore(now),
     ]);
-    return buildDashboardSnapshot(state, config, now, personalityCore);
+    const snap = buildDashboardSnapshot(state, config, now, personalityCore);
+    snap.selfFeel = (state.emotion && state.emotion.self) || state.self || null; snap.turnsSinceEvent = state.lastEventAt ? [...new Set([...(state.turnLog || []), ..._xcTurns])].filter((t) => t > state.lastEventAt).length : null; try { snap.vitals = vitalsNow(state, now); } catch { /* 算不出就不给 */ }
+    return snap;
   }
   if (pathname.endsWith('/timeline')) {
     return {
@@ -1366,6 +1368,33 @@ const server = createServer(async (request, response) => {
       dashboardAuth.destroyRequestSession(request);
       return send(response, 200, { ok: true }, { 'Set-Cookie': dashboardAuth.clearCookie() });
     }
+    // 沉渊：心潮小屋的网页。这里只给页面本身，数据要登录以后从 /dashboard/api/ 拿。
+    if (request.method === 'GET' && (url.pathname === '/dashboard/home' || url.pathname === '/dashboard/home/')) {
+      if (!config.dashboard.enabled) return send(response, 404, { error: 'not found' });
+      const { readFile } = await import('node:fs/promises');
+      const html = await readFile(new URL('./home/index.html', import.meta.url), 'utf8');
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'",
+      });
+      return response.end(html);
+    }
+    // 沉渊：梦境星球页。数据同样登录以后从 /dashboard/api/ 拿。
+    if (request.method === 'GET' && (url.pathname === '/dashboard/home/wakes' || url.pathname === '/dashboard/home/wakes/')) { if (!config.dashboard.enabled) return send(response, 404, { error: 'not found' }); const { readFile } = await import('node:fs/promises'); const html = await readFile(new URL('./home/wakes.html', import.meta.url), 'utf8'); response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'" }); return response.end(html); }
+    if (request.method === 'GET' && (url.pathname === '/dashboard/home/dreams' || url.pathname === '/dashboard/home/dreams/')) {
+      if (!config.dashboard.enabled) return send(response, 404, { error: 'not found' });
+      const { readFile } = await import('node:fs/promises');
+      const html = await readFile(new URL('./home/dreams.html', import.meta.url), 'utf8');
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'",
+      });
+      return response.end(html);
+    }
     if (url.pathname.startsWith('/dashboard/api/')) {
       if (!dashboardAuth.validateRequest(request)) return send(response, 401, { error: 'unauthorized' });
       if (url.pathname === '/dashboard/api/interactions') {
@@ -1383,6 +1412,15 @@ const server = createServer(async (request, response) => {
         // 3.3：退役。GET 回说明，PATCH 回 410，网页那页可以下线。
         if (request.method === 'GET') return send(response, 200, await dashboardPayload(url.pathname, url));
         return send(response, 410, { error: 'pending_from_me 已退役，黑匣子接替；人类看不到匣子里的内容。' });
+      }
+      // 12-08 唤醒记录：心潮每次想叫醒他（桥队列里的每一条），给小屋「唤醒记录」页看。只读。
+      if (request.method === 'GET' && url.pathname === '/dashboard/api/knocks') return send(response, 200, { knocks: _xcKnocks.slice(-300) });
+      if (url.pathname === '/dashboard/api/wakes') {
+        if (request.method !== 'GET') return send(response, 405, { error: 'method not allowed' }, { Allow: 'GET' });
+        if (!config.bridge.enabled) return send(response, 200, { enabled: false, items: [] });
+        const wakeKind = (d) => (/^drive-prompt-/.test(d.eventId) ? 'drive' : /^box-remind-/.test(d.eventId) ? 'box' : d.reason === 'self_signal' ? 'signal' : d.reason === 'user_interaction' ? 'tap' : d.reason === 'user_note' ? 'note' : d.reason === 'scheduled_interaction' ? 'scheduled' : String(d.reason || ''));
+        const wakeItems = await bridgeQueue.list({ limit: 100 });
+        return send(response, 200, { enabled: true, generatedAt: new Date().toISOString(), items: wakeItems.map((d) => ({ id: d.id, kind: wakeKind(d), reason: d.reason, cause: String(d.message ?? '').split(String.fromCharCode(10))[0].slice(0, 200), createdAt: d.createdAt, deliverAfter: d.deliverAfter, expiresAt: d.expiresAt, deliveredAt: d.deliveredAt, status: d.status, attempts: d.attempts || 0, lastFailureCode: d.lastFailureCode || null })) });
       }
       if (url.pathname === '/dashboard/api/bridge/deliveries') {
         if (!config.bridge.enabled) return send(response, 503, { error: 'bridge disabled' });
@@ -1695,10 +1733,11 @@ const server = createServer(async (request, response) => {
       request.on('close', () => { clearInterval(beat); stateStreams.delete(response); });
       return undefined;
     }
+    if (url.pathname === '/v1/turn' && request.method === 'POST') { _xcTick(Date.now()); try { _xcW(_xcFile, JSON.stringify(_xcTurns)); } catch {} return send(response, 200, { ok: true }); }
     if (url.pathname === '/v1/now-lines') {
       // 10-26 外接一行：POST {source, text, minutes} 挂 / 覆盖；DELETE ?source= 摘掉；GET 只列来源和到期（不回内容）
       if (request.method === 'POST') {
-        const r = nowLines.set(await body(request));
+        const _xb = await body(request); const r = nowLines.set(_xb); if (!r.error) _xcKnock(_xb);
         if (r.error) return send(response, r.status ?? 400, { error: r.error });
         log('now_line', { source: r.source, chars: r.chars });
         return send(response, 200, r);
@@ -1789,3 +1828,21 @@ attentionTimer.unref();
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => server.close(() => process.exit(0)));
 }
+
+function vitalsNow(state, now = new Date()) {
+  const v = _vitalsNow0(state, now);
+  if (!v || !Number.isFinite(Number(v.hr))) return v;
+  const hr = Math.max(52, Math.round(Number(v.hr) - 8));
+  return { ...v, hr, breathRate: Math.round(hr / 5.1), tempC: Math.round(Math.min(37.4, Math.max(36.2, 36.4 + (hr - 62) * 0.02)) * 10) / 10 };
+}
+
+var _xcTurns = [];
+function _xcTick(now) { try { const t = new Date(now || Date.now()).toISOString(); const l = _xcTurns[_xcTurns.length - 1]; if (l && Date.parse(t) - Date.parse(l) < 20000) _xcTurns[_xcTurns.length - 1] = t; else _xcTurns.push(t); if (_xcTurns.length > 300) _xcTurns.shift(); } catch {} }
+import { readFileSync as _xcR, writeFileSync as _xcW } from 'node:fs';
+const _xcFile = '/app/state/ombre-buckets/xc-turns.json';
+try { const _a = JSON.parse(_xcR(_xcFile, 'utf8')); if (Array.isArray(_a)) _xcTurns.push(..._a.slice(-300)); } catch {}
+
+var _xcKnocks = [];
+const _xcKF = (typeof _xcFile === 'string' ? _xcFile.replace(/[^/]+$/, '') : '/tmp/') + 'xc-knocks.json';
+try { const _a = JSON.parse(_xcR(_xcKF, 'utf8')); if (Array.isArray(_a)) _xcKnocks = _a.slice(-300); } catch {}
+function _xcKnock(b) { try { if (!b || b.source !== '守门人') return; const m = String(b.text || '').match(/(\d{1,2}:\d{2})\s*叫过你[:：]\s*(.+)/); if (!m) return; const what = m[2].trim(); const l = _xcKnocks[_xcKnocks.length - 1]; if (l && l.hm === m[1] && l.what === what && Date.now() - Date.parse(l.at) < 12 * 3600e3) return; _xcKnocks.push({ at: new Date().toISOString(), hm: m[1], what }); if (_xcKnocks.length > 300) _xcKnocks.shift(); _xcW(_xcKF, JSON.stringify(_xcKnocks)); } catch {} }

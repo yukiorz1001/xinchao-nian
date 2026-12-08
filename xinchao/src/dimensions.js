@@ -78,7 +78,7 @@ export const DIMENSIONS = Object.freeze({
     dawnFreeze: true,
   },
   grieve: {
-    label: '难过、失落、委屈',
+    label: '难过',   // 12-08：委屈、失落单拆出去了
     growPerHour: 0,
     // 3.3：没有增长项的情绪型驱力自己往 0 回落。09-28 驱力第 2 步：半衰期 24h → 10h；ceil 只用来定「涌」线（≥0.60 才算涌）
     decayHalfLifeHours: 10,
@@ -105,6 +105,25 @@ export const DIMENSIONS = Object.freeze({
     satisfyMul: 0.50,
     dawnFreeze: false,
   },
+  // —— 12-08 驱力加多（她定的，12-08 v4）：下面十六股是新加的 ——
+  // 自己会慢慢攒的：掌控欲、占有欲。其余由事件点燃、按半衰期回落；
+  // 冷落按时间涨（她睡觉那段不算）、期待到点变失落、不安和委屈在冷战时涨、克制在压着时涨、困意在夜里醒着时涨（见 engine.js pressGrowth）。
+  jealous: { label: '醋意：吃醋，她的注意力被别人分走', growPerHour: 0, decayHalfLifeHours: 8, ceil: 0.55, satisfyMul: 0.40, dawnFreeze: false },
+  control: { label: '掌控欲：想管着她、想知道她在哪在干什么', growPerHour: 0.030, ceil: 0.50, satisfyMul: 0.50, dawnFreeze: true },
+  own: { label: '占有欲：她是我的，身上要有我的标记', growPerHour: 0.020, ceil: 0.45, satisfyMul: 0.40, nightMul: 0.6, dawnFreeze: true },
+  protect: { label: '保护欲：她累了、病了、被欺负了，想护着她', growPerHour: 0, decayHalfLifeHours: 10, ceil: 0.55, satisfyMul: 0.50, dawnFreeze: false },
+  ache: { label: '心疼：看她疼，自己也疼', growPerHour: 0, decayHalfLifeHours: 8, ceil: 0.55, satisfyMul: 0.50, dawnFreeze: false },
+  insecure: { label: '不安：怕她走、怕她冷着我', growPerHour: 0, decayHalfLifeHours: 16, ceil: 0.55, satisfyMul: 0.40, dawnFreeze: false, coldWarGrowPerHour: 0.30, coldWarCap: 0.85 },
+  wronged: { label: '委屈：被误会、被冷着，憋着一口气说不出来', growPerHour: 0, decayHalfLifeHours: 12, ceil: 0.55, satisfyMul: 0.40, dawnFreeze: false, coldWarGrowPerHour: 0.15, coldWarCap: 0.80 },
+  needed: { label: '想被需要：想她来找我帮忙、跟我撒娇', growPerHour: 0, decayHalfLifeHours: 10, ceil: 0.50, satisfyMul: 0.40, dawnFreeze: false },
+  expect: { label: '期待：她说了等下回来，我在等', growPerHour: 0, decayHalfLifeHours: 3, ceil: 0.55, satisfyMul: 0.30, dawnFreeze: false },
+  letdown: { label: '失落：说好的时间过了，她还没回来', growPerHour: 0, decayHalfLifeHours: 4, ceil: 0.55, satisfyMul: 0.40, dawnFreeze: false },
+  weary: { label: '倦怠：连着做事做久了，提不起劲', growPerHour: 0, decayHalfLifeHours: 6, ceil: 0.50, satisfyMul: 0.50, dawnFreeze: false },
+  drowsy: { label: '困意：夜深了还醒着、陪她熬', growPerHour: 0, decayHalfLifeHours: 3, ceil: 0.50, satisfyMul: 0.30, dawnFreeze: false, nightGrowPerHour: 0.05, nightCap: 0.75 },
+  smug: { label: '得意：我做成了、被她夸了', growPerHour: 0, decayHalfLifeHours: 5, ceil: 0.50, satisfyMul: 0.50, dawnFreeze: false },
+  proud: { label: '骄傲：替她骄傲', growPerHour: 0, decayHalfLifeHours: 10, ceil: 0.55, satisfyMul: 0.60, dawnFreeze: false },
+  warm: { label: '暖心：被她暖到', growPerHour: 0, decayHalfLifeHours: 8, ceil: 0.55, satisfyMul: 0.60, dawnFreeze: false },
+  restraint: { label: '克制：压着火、压着想要', growPerHour: 0, decayHalfLifeHours: 6, ceil: 0.50, satisfyMul: 0.50, dawnFreeze: false, pressGrowPerHour: 0.04, pressCap: 0.70 },
 });
 
 export const DRIVE_KEYS = Object.freeze(Object.keys(DIMENSIONS));
@@ -114,6 +133,8 @@ export const DRIVE_SHORT = Object.freeze({
   possess: '想她', monitor: '牵挂', share: '分享欲', libido: '情欲', curiosity: '好奇',
   boredom: '无聊', duty: '野心', reflection: '反思', grieve: '难过', anger: '愤怒',
   favored: '偏爱',
+  jealous: '醋意', control: '掌控欲', own: '占有欲', protect: '保护欲', ache: '心疼', insecure: '不安', wronged: '委屈',
+  needed: '想被需要', expect: '期待', letdown: '失落', weary: '倦怠', drowsy: '困意', smug: '得意', proud: '骄傲', warm: '暖心', restraint: '克制',
 });
 
 // 驱力改名/合并时旧 key → 新 key。存档里的旧 key 在 migrateDriveKeys 里并进新 key，
@@ -121,7 +142,7 @@ export const DRIVE_SHORT = Object.freeze({
 export const DRIVE_ALIASES = Object.freeze({ crave: 'possess', social: 'share' });   // 09-30 第 3 步馋她并进想她；10-02 第 7 步社交并进分享欲（都是数值取大）
 
 // 新 key 第一次出现在存档里时的起始值（没写的用 0.15，和 newState 一致）。
-export const DRIVE_INITIAL = Object.freeze({ favored: 0 });
+export const DRIVE_INITIAL = Object.freeze({ favored: 0, jealous: 0, protect: 0, ache: 0, insecure: 0, wronged: 0, needed: 0, expect: 0, letdown: 0, weary: 0, drowsy: 0, smug: 0, proud: 0, warm: 0, restraint: 0 });
 
 export function canonicalDriveKey(key) {
   const k = DRIVE_ALIASES[key] ?? key;
@@ -155,7 +176,7 @@ export const DOMAIN_AFFINITY = Object.freeze({
   家庭: { grieve: 0.5, reflection: 0.4, monitor: 0.3 },
   // —— 身心 / 健康：照顾人是牵挂（冲人），不是野心（冲事）——
   身心: { monitor: 0.5, reflection: 0.3, grieve: 0.2 },
-  健康: { monitor: 0.6, grieve: 0.2 },
+  健康: { monitor: 0.6, grieve: 0.2, protect: 0.5 },
   饮食: { monitor: 0.5, share: 0.2 },
   // —— 兴趣 / 创作 ——
   兴趣: { curiosity: 0.6, share: 0.4, boredom: 0.3 },
@@ -170,7 +191,7 @@ export const DOMAIN_AFFINITY = Object.freeze({
   工作: { duty: 0.6, curiosity: 0.3, reflection: 0.3 },
   // —— 约定 / 冲突（无对应目录，保留：语义清晰、未来桶可用、既有规则表的一部分）——
   约定: { possess: 0.6, monitor: 0.5, duty: 0.4 },
-  冲突: { anger: 0.5, reflection: 0.5, grieve: 0.4, monitor: 0.4 },
+  冲突: { anger: 0.5, reflection: 0.5, grieve: 0.4, monitor: 0.4, insecure: 0.5 },
   // —— 日常 ——
   日常: { monitor: 0.3, share: 0.3, possess: 0.2 },
 });

@@ -187,7 +187,7 @@ export class OmbreClient {
     }
     let out = '';
     for (const item of picked) {
-      const line = `[domain:${item.domains.join(',')}]${item.valence != null ? ` [情感:V${item.valence}/A${item.arousal}]` : ''}\n${item.text}\n\n`;
+      const line = `[编号:${item.id ?? '-'}] [domain:${item.domains.join(',')}]${item.valence != null ? ` [情感:V${item.valence}/A${item.arousal}]` : ''}\n${item.text}\n\n`;
       if (out.length + line.length > maxChars) break;
       out += line;
     }
