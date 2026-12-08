@@ -1,0 +1,48 @@
+<style id="xc-pulseT">
+/* 脉页主题：黑底 · 珊瑚红心跳 · 雾青呼吸 · 暖橘体温 */
+#pulsePage{background:radial-gradient(90% 45% at 50% 12%,rgba(255,111,97,.16),rgba(255,111,97,0) 70%),#050506!important;color:#f2ecea}
+#pulsePage .pp-top{color:#d9cfcc}
+#pulsePage #ppBig{margin:10px 0 34px}
+#pulsePage #ppHalo{position:relative!important;left:auto!important;top:auto!important;margin:8px auto 30px!important;width:40vw;height:40vw;max-width:180px;max-height:180px;border-radius:50%;
+ background:radial-gradient(circle at 42% 38%,#ffd2c6 0,#ff8a78 22%,#ff5e52 46%,#e0403c 62%,rgba(224,64,60,0) 74%);
+ box-shadow:0 0 36px 8px rgba(255,111,97,.55),0 0 110px 34px rgba(255,111,97,.22);
+ animation-name:xcBeat!important;animation-timing-function:ease-out!important;animation-iteration-count:infinite!important}
+#pulsePage #ppHalo::after{content:'';position:absolute;inset:6%;border-radius:50%;border:2px solid rgba(255,140,120,.7);animation:xcRip 1s ease-out infinite;animation-duration:inherit}
+@keyframes xcBeat{0%{transform:scale(.92)}12%{transform:scale(1.06)}24%{transform:scale(.97)}36%{transform:scale(1.02)}100%{transform:scale(.92)}}
+@keyframes xcRip{0%{transform:scale(.9);opacity:.85}100%{transform:scale(1.75);opacity:0}}
+#pulsePage .pp-num{color:#fff;text-shadow:0 0 22px rgba(255,111,97,.75)}
+#pulsePage .pp-lbl{color:#ffb4a2;opacity:.7}
+#pulsePage #ecg{height:110px!important;filter:drop-shadow(0 0 6px rgba(255,111,97,.6))!important;margin-bottom:26px}
+#pulsePage .sc-h{color:#efe6e3}
+#pulsePage .sc-bar.h{background:linear-gradient(90deg,#4a2a2a,#ff6f61 60%,#ff3b4a)}
+#pulsePage .sc-bar.t{background:linear-gradient(90deg,#7fb6c9,#f3b57a 60%,#ff8a5c)}
+#pulsePage .sc-bar i{box-shadow:0 0 12px 3px rgba(255,200,185,.7)}
+#pulsePage .sc-t{color:#d9cfcc}
+#pulsePage #brWave{height:160px!important;filter:hue-rotate(-50deg) saturate(.75) brightness(1.15)}
+#pulsePage #brPh,#pulsePage .br-l{color:#bfe3e6}
+#pulsePage #ppNote{color:#d9cfcc}
+</style>
+<script>
+/* 脉页心率图：珊瑚红线 + 线下淡红渐变，高度跟着画布走 */
+(function(){
+if(typeof drawEcg!='function'||typeof wave!='function')return;
+drawEcg=function(t){
+ var c=document.getElementById('ecg');if(!c)return;
+ var w=c.clientWidth,h=c.clientHeight||56;if(!w)return;
+ var d=window.devicePixelRatio||1,W=Math.round(w*d),H=Math.round(h*d);
+ if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+ var x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+ var hr=(typeof snap!='undefined'&&snap&&snap.vitals&&snap.vitals.hr)||70,per=60/hr,winS=3.2,now=t/1000,base=h*.66,amp=h*.52,pts=[];
+ for(var i=0;i<=w;i+=1.5){var tt=now-(w-i)/w*winS,p=((tt/per)%1+1)%1;pts.push([i,base-wave(p)*amp])}
+ x.beginPath();pts.forEach(function(q,k){k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});
+ x.lineTo(w,h);x.lineTo(0,h);x.closePath();
+ var f=x.createLinearGradient(0,0,0,h);f.addColorStop(0,'rgba(255,111,97,.26)');f.addColorStop(1,'rgba(255,111,97,0)');
+ x.fillStyle=f;x.fill();
+ var g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(255,111,97,0)');g.addColorStop(.3,'rgba(255,111,97,.8)');g.addColorStop(1,'#ffc2b4');
+ x.beginPath();pts.forEach(function(q,k){k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});
+ x.strokeStyle=g;x.lineWidth=2;x.lineJoin='round';x.stroke();
+ var e=pts[pts.length-1];x.fillStyle='#fff';x.shadowColor='#ff6f61';x.shadowBlur=10;
+ x.beginPath();x.arc(w-2,e[1],2.6,0,6.283);x.fill();x.shadowBlur=0;
+};
+})();
+</script>
