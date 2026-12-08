@@ -5,6 +5,9 @@
 // 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）。
 // state.fatigue 是另一样东西（0~0.3，压驱力涨速），这里不碰。
 // 第二批分两半：事件钩子 chenyuanOnEvent 只在 state 上做记号，真正的涨落在 chenyuanTick 里按时间算。
+// 第三批作息在 chenyuan-routine.js，由 chenyuanTick 调用，开关是那边的 ROUTINE.on。
+
+import { routineTick } from './chenyuan-routine.js';
 
 export const RULES = Object.freeze({
   // 她在的时候，不安、委屈跟着落：按离她上一句过了几分钟算，两小时落一半。
@@ -118,6 +121,9 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
     const nowMs = now.getTime();
     const h = shanghaiHour(now);
     const changed = [];
+
+    // 作息：上班、例会、诊所、下班路上、周末、我们的日子、出差（chenyuan-routine.js）
+    changed.push(...routineTick(state, now, minutes));
 
     // 困意
     {
