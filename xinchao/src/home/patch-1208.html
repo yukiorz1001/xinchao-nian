@@ -54,32 +54,32 @@ if(ch)ch.addEventListener('click',function(ev){
  if(best&&bd<=TAP){pickedKey=best.key;renderChart()}
 },true);
 
-/* 星系：标签挨着就上下错开，数大的先占位 */
-var OFF=[4,-13,21,-30,38];
+/* 星系：只亮转到最前面（椭圆最下方）那一颗的名字和数，其余只留星点 */
+var css=document.createElement('style');
+css.textContent='.xc-lbl{transition:opacity .5s ease}.xc-lbl.xc-off{opacity:0!important}.xc-lbl.xc-on{font-weight:600}';
+document.head.appendChild(css);
+var focus=null,HOLD=6;
 function lay(){
  requestAnimationFrame(lay);
  if(typeof orbitNodes=='undefined')return;
- var L=[];
+ var best=null,bestY=-1e9,focusY=null;
  orbitNodes.forEach(function(o){
-  if(!o||!o.t||o.dust||o.t.style.opacity==='0')return;
-  var tr=(o.node.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+  if(!o||!o.t||o.dust)return;
+  if(!o.t.classList.contains('xc-lbl'))o.t.classList.add('xc-lbl');
+  if(o.t.style.opacity==='0')return;
+  var tr=(o.node.getAttribute('transform')||'').match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
   if(!tr)return;
-  var v=+(((o.t.textContent||'').match(/·\s*(\d+)/)||[0,0])[1]);
-  L.push({o:o,X:+tr[1],Y:+tr[2],v:v});
+  var Y=+tr[2];
+  if(o===focus)focusY=Y;
+  if(Y>bestY){bestY=Y;best=o}
  });
- L.sort(function(a,b){return b.v-a.v});
- var placed=[];
- L.forEach(function(l){
-  var o=l.o,t=o.t,fs=+t.getAttribute('font-size')||15,x=+t.getAttribute('x')||0,end=t.getAttribute('text-anchor')==='end';
-  if(o._wt!==t.textContent){try{o._w=t.getComputedTextLength()}catch(_){o._w=fs*4}o._wt=t.textContent}
-  var x0=l.X+(end?x-o._w:x)-2,x1=x0+o._w+4;
-  var tries=o._dy!=null?[o._dy].concat(OFF):OFF,pick=null;
-  for(var i=0;i<tries.length;i++){
-   var y=l.Y+tries[i],b={x0:x0,x1:x1,y0:y-fs*.82,y1:y+fs*.22};
-   if(!placed.some(function(q){return b.x0<q.x1&&q.x0<b.x1&&b.y0<q.y1&&q.y0<b.y1})){pick=tries[i];placed.push(b);break}
-  }
-  if(pick==null){pick=OFF[0];placed.push({x0:x0,x1:x1,y0:l.Y+4-fs*.82,y1:l.Y+4+fs*.22})}
-  o._dy=pick;t.setAttribute('y',pick);
+ if(!best)return;
+ if(!(focus&&focusY!=null&&focusY>=bestY-HOLD))focus=best;
+ orbitNodes.forEach(function(o){
+  if(!o||!o.t||o.dust)return;
+  var on=o===focus;
+  o.t.classList.toggle('xc-off',!on);
+  o.t.classList.toggle('xc-on',on);
  });
 }
 requestAnimationFrame(lay);
