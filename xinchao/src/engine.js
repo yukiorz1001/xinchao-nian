@@ -2,7 +2,7 @@
 // 代码地图见 src/README.md。
 
 import { createHash } from 'node:crypto';
-import { presenceEase } from './chenyuan-rules.js';
+import { presenceEase, chenyuanTick } from './chenyuan-rules.js';
 import { applyEmpathy, applyHelped, relieveHerGrieve, herRecovered, HER_RELIEF } from './empathy.js';
 import { ensureAxes, settleAxes, pushAxes, isInsecure, countsAsDone } from './core-axes.js';
 import { markFor, recordMark } from './emotion-marks.js';
@@ -856,6 +856,7 @@ export function settleState(input, now = new Date(), sleepAfterMinutes = 90, opt
     changed = true;
   }
 
+chenyuanTick(state, new Date(typeof now === "undefined" ? Date.now() : now));
   // 3.3.7：驱力轨迹采样（30 分钟一点，24 小时）
   const lastSample = Date.parse(state.driveTrail[state.driveTrail.length - 1]?.at ?? '');
   if (!Number.isFinite(lastSample) || nowMs - lastSample >= TRAIL_SAMPLE_MS) {
