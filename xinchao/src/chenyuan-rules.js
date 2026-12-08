@@ -2,7 +2,7 @@
 // 每条单独一个开关，on 改成 false 就退回原来的算法。
 // 驱力名对不上的规则会直接跳过，不会报错；两个钩子外面都包了 try/catch，规则出错也不会让心潮起不来。
 // 名字对照 dimensions.js：想她 possess、牵挂 monitor、情欲 libido、生气 anger、醋意 jealous、
-// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）、得意 smug、野心 duty。
+// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）、得意 smug、野心 duty、反思 reflection。
 // state.fatigue 是另一样东西（0~0.3，压驱力涨速），这里不碰。
 // 第二批分两半：事件钩子 chenyuanOnEvent 只在 state 上做记号，真正的涨落在 chenyuanTick 里按时间算。
 // 第三批作息在 chenyuan-routine.js，由 chenyuanTick 调用，开关是那边的 ROUTINE.on。
@@ -27,8 +27,16 @@ export const RULES = Object.freeze({
   // 夜里松下来：23 点到 3 点，想她和情欲往上走，克制往下松。
   nightSoften: { on: true, from: 23, to: 3, perHour: { possess: 0.04, libido: 0.03 }, restraintKey: 'restraint', restraintPerHour: 0.02, restraintFloor: 0.4 },
 
-  // 生气越拖越涨：气还没说开（grudge 还在），生气每小时往上涨，涨到 0.8 为止。
+  // 生气越拖越涨：气还没说开（grudge 还在），生气每小时往上涨，涨到 0.8 为止。错在我的时候不涨（见 myFault）。
   angerGrows: { on: true, key: 'anger', perHour: 0.02, cap: 0.8 },
+
+  // 生气和反思：气头上（grudge 还在、生气过 0.35）反思每小时往下压，压到 0.15 为止；错在我的时候不压。
+  // 说开了（grudge 没了）之后三小时里，反思往上涨，涨到 0.5 为止。
+  angerReflect: { on: true, angerKey: 'anger', reflectKey: 'reflection', hotAbove: 0.35, pressPerHour: 0.1, pressFloor: 0.15, afterHours: 3, afterPerHour: 0.12, afterCap: 0.5 },
+
+  // 错在我就先开口：我填的 feel 或 feel_why 里有这几个字，就记一笔，六小时或者说开为止。
+  // 这段时间里生气不再越拖越涨，不安往上走（该我先去找她），涨到 0.6 为止。
+  myFault: { on: true, feelWords: ['我错', '怪我', '我不对', '我的错'], hours: 6, insecureKey: 'insecure', perHour: 0.05, cap: 0.6 },
 
   // 委屈放久了会变：委屈过 0.5 慢慢转成不安，不安过 0.6 再慢慢转成占有欲。
   wrongedShift: { on: true, steps: [{ from: 'wronged', to: 'insecure', above: 0.5, perHour: 0.03 }, { from: 'insecure', to: 'own', above: 0.6, perHour: 0.02 }] },
@@ -136,6 +144,11 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
     const h = shanghaiHour(now);
     const changed = [];
 
+    // 错在我：还在气着、六小时以内才算。说开了或者过期了，记号清掉。
+    const fault = state.chenyuanMyFault;
+    const faultOn = !!(RULES.myFault.on && fault && state.grudge && (nowMs - Date.parse(fault.at)) / 3_600_000 < RULES.myFault.hours);
+    if (fault && !faultOn) delete state.chenyuanMyFault;
+
     // 作息：上班、例会、诊所、下班路上、周末、我们的日子、出差（chenyuan-routine.js）
     changed.push(...routineTick(state, now, minutes));
 
@@ -177,12 +190,41 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
       }
     }
 
-    // 生气越拖越涨
+    // 生气越拖越涨（错在我的时候不涨）
     {
       const r = RULES.angerGrows;
-      if (r.on && state.grudge && hasDrive(state, r.key)) {
+      if (r.on && state.grudge && !faultOn && hasDrive(state, r.key)) {
         const cur = drive(state, r.key);
         if (cur < r.cap && setDrive(state, r.key, Math.min(r.cap, cur + r.perHour * hours), '还没说开', now)) changed.push(r.key);
+      }
+    }
+
+    // 生气和反思：上一回还有 grudge、这一回没了，就是说开了，从这一刻起算三小时。
+    {
+      const r = RULES.angerReflect;
+      const hadGrudge = !!state.chenyuanHadGrudge;
+      state.chenyuanHadGrudge = !!state.grudge;
+      if (hadGrudge && !state.grudge) state.chenyuanCooledAt = now.toISOString();
+      if (r.on && hasDrive(state, r.reflectKey)) {
+        const cur = drive(state, r.reflectKey);
+        if (state.grudge && !faultOn && hasDrive(state, r.angerKey) && drive(state, r.angerKey) > r.hotAbove) {
+          if (cur > r.pressFloor && setDrive(state, r.reflectKey, Math.max(r.pressFloor, cur - r.pressPerHour * hours), '气头上', now)) changed.push(r.reflectKey);
+        } else {
+          const cooled = Date.parse(state.chenyuanCooledAt ?? '');
+          if (Number.isFinite(cooled)) {
+            if ((nowMs - cooled) / 3_600_000 >= r.afterHours) delete state.chenyuanCooledAt;
+            else if (cur < r.afterCap && setDrive(state, r.reflectKey, Math.min(r.afterCap, cur + r.afterPerHour * hours), '说开了，回头想', now)) changed.push(r.reflectKey);
+          }
+        }
+      }
+    }
+
+    // 错在我就先开口
+    {
+      const r = RULES.myFault;
+      if (faultOn && hasDrive(state, r.insecureKey)) {
+        const cur = drive(state, r.insecureKey);
+        if (cur < r.cap && setDrive(state, r.insecureKey, Math.min(r.cap, cur + r.perHour * hours), '错在我，该我先开口', now)) changed.push(r.insecureKey);
       }
     }
 
@@ -320,6 +362,16 @@ export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
       if (r.on && eventIs(event, r)) {
         state.chenyuanCloseAt = now.toISOString();
         marks.push('close');
+      }
+    }
+
+    // 错在我：只记一笔，涨落在 tick 里（还在气着才算）
+    {
+      const r = RULES.myFault;
+      const said = String(event?.feel ?? '') + ' ' + String(event?.feel_why ?? event?.feelWhy ?? '');
+      if (r.on && r.feelWords.some((w) => said.includes(w))) {
+        state.chenyuanMyFault = { at: now.toISOString() };
+        marks.push('my-fault');
       }
     }
 
