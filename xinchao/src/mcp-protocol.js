@@ -3,6 +3,7 @@
 
 import { SYSTEM_VERSION } from './version.js';
 import { PERSONALITY_DIMENSIONS } from './personality-store.js';
+import { CHENYUAN_PLAN_TOOL, chenyuanPlan } from './chenyuan-tools.js';
 
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18']);
 const INTERACTION_TYPES = new Set([
@@ -672,6 +673,7 @@ async function callToolInner(name, args, handlers) {
       result,
     );
   }
+if (name === 'xinchao_plan') return toolText(await chenyuanPlan(args));
   if (name === 'xinchao_box') {
     if (!handlers.box) throw new Error('黑匣子未接入');
     const result = await handlers.box(boxArgs(args));
@@ -807,7 +809,7 @@ export async function handleMcpMessage(payload, handlers) {
   if (method === 'tools/list') {
     const boardTools = handlers.boardEnabled ? [BOARD_POST_TOOL, BOARD_READ_TOOL] : [];
     const hidden = handlers.toolsHide instanceof Set ? handlers.toolsHide : new Set();
-    let tools = [...XINCHAO_TOOLS, ...boardTools].filter((tool) => !hidden.has(tool.name));
+    let tools = [...XINCHAO_TOOLS, CHENYUAN_PLAN_TOOL, ...boardTools].filter((tool) => !hidden.has(tool.name));
     try {
       if (handlers.listObTools) {
         const obTools = await handlers.listObTools();
