@@ -15,7 +15,7 @@ import { StateStore } from './state-store.js';
 import { ModelClient } from './model-client.js';
 import { OmbreClient, parseSurfacedDomains } from './ombre-client.js';
 import { BarkClient } from './bark-client.js';
-import { chenyuanNeedsHer, withWakeReason } from './chenyuan-wake.js';
+import { chenyuanNeedsHer } from './chenyuan-wake.js';
 import { readOmbreHeartbeat } from './heartbeat-store.js';
 import { buildContextEnvelope, contextDeliveryState, recordContextDelivery, buildNowCompact } from './context-envelope.js';
 import { TransitionJournal } from './transition-journal.js';
@@ -503,7 +503,7 @@ async function runCycle() {
           generate: async ({ recentMessages, rejectedMessage }) => {
             if (modelFailed) return new ModelClient({ ...config.model, enabled: false }).fallbackThought(topDrives(state));
             try {
-              return await model.generateThought({ state, topDrives: topDrives(state), material: withWakeReason(state, now, thoughtMaterial), recentMessages, rejectedMessage });
+              return await model.generateThought({ state, topDrives: topDrives(state), material: thoughtMaterial, recentMessages, rejectedMessage });
             } catch (error) {
               modelFailed = true;
               log('thought_model_failed', { message: error.message });
