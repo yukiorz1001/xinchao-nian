@@ -1,43 +1,46 @@
 <style id="xc-pulseT">
-/* 脉页主题：黑底 · 珊瑚红心跳（外晕紫蓝，学梦境星球） · 雾青呼吸 · 暖橘体温 */
-#pulsePage{background:radial-gradient(90% 45% at 50% 12%,rgba(150,120,255,.12),rgba(255,111,97,.05) 45%,rgba(0,0,0,0) 72%),#050506!important;color:#f2ecea}
+/* 脉页主题：黑底 · 心跳球红晕到粉（调暗） · 雾青呼吸 · 暖橘体温 */
+#pulsePage{background:radial-gradient(90% 45% at 50% 12%,rgba(255,140,170,.07),rgba(255,111,97,.03) 45%,rgba(0,0,0,0) 72%),#050506!important;color:#f2ecea}
 #pulsePage .pp-top{color:#d9cfcc}
 #pulsePage #ppBig{margin:10px 0 34px}
-/* 球本体：实心、边缘不透明，不再有那圈硬紫边；光全在外面晕开 */
+/* 球：实心，中心暗珊瑚红往外晕到柔粉，不再刺眼 */
 #pulsePage #ppHalo{position:relative!important;left:auto!important;top:auto!important;margin:30px auto 44px!important;width:34vw;height:34vw;max-width:154px;max-height:154px;border-radius:50%;
- background:radial-gradient(circle at 42% 38%,#fff4f0 0,#ffc2b4 16%,#ff8a78 38%,#f2667a 64%,#d45a92 88%,#b65aa6 100%);
- box-shadow:0 0 36px 10px rgba(255,120,140,.55),0 0 90px 34px rgba(186,124,255,.34),0 0 170px 70px rgba(110,140,255,.20);
+ background:radial-gradient(circle at 44% 40%,#f0a49a 0,#e07f7c 26%,#d97590 58%,#e39ab8 86%,#efb6cc 100%);
+ opacity:.88;
+ box-shadow:0 0 28px 6px rgba(230,110,130,.32),0 0 70px 24px rgba(240,140,180,.18),0 0 130px 50px rgba(250,170,210,.08);
  animation-name:xcBeat!important;animation-timing-function:ease-out!important;animation-iteration-count:infinite!important}
-/* 外面一层大光雾，像梦境星球那团晕 */
-#pulsePage #ppHalo::before{content:'';position:absolute;inset:-60%;border-radius:50%;pointer-events:none;z-index:-1;
- background:radial-gradient(circle,rgba(255,150,160,.26) 0,rgba(196,140,255,.18) 30%,rgba(130,150,255,.09) 50%,rgba(120,150,255,0) 68%);filter:blur(14px)}
-#pulsePage #ppHalo::after{content:'';position:absolute;inset:0;border-radius:50%;border:1px solid rgba(214,180,255,.35);animation:xcRip 1s ease-out infinite;animation-duration:inherit}
-@keyframes xcBeat{0%{transform:scale(.95)}12%{transform:scale(1.04)}24%{transform:scale(.98)}36%{transform:scale(1.015)}100%{transform:scale(.95)}}
-@keyframes xcRip{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.7);opacity:0}}
-#pulsePage .pp-num{color:#fff;text-shadow:0 0 22px rgba(255,111,97,.5),0 0 40px rgba(170,130,255,.3)}
-#pulsePage .pp-lbl{color:#ffb4a2;opacity:.7}
-#pulsePage #ecg{height:110px!important;filter:drop-shadow(0 0 6px rgba(255,111,97,.6))!important;margin-bottom:26px}
+/* 外面一层粉色光雾 */
+#pulsePage #ppHalo::before{content:'';position:absolute;inset:-55%;border-radius:50%;pointer-events:none;z-index:-1;
+ background:radial-gradient(circle,rgba(240,120,140,.16) 0,rgba(245,150,190,.10) 32%,rgba(250,180,215,.05) 52%,rgba(250,180,215,0) 70%);filter:blur(14px)}
+#pulsePage #ppHalo::after{content:'';position:absolute;inset:0;border-radius:50%;border:1px solid rgba(245,170,200,.28);animation:xcRip 1s ease-out infinite;animation-duration:inherit}
+@keyframes xcBeat{0%{transform:scale(.96)}12%{transform:scale(1.03)}24%{transform:scale(.985)}36%{transform:scale(1.01)}100%{transform:scale(.96)}}
+@keyframes xcRip{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.6);opacity:0}}
+#pulsePage .pp-num{color:#fff;text-shadow:0 0 18px rgba(240,120,140,.35)}
+#pulsePage .pp-lbl{color:#f0b0b8;opacity:.7}
+#pulsePage #ecg{height:110px!important;filter:drop-shadow(0 0 6px rgba(255,111,97,.6))!important;margin-bottom:34px}
 #pulsePage .sc-h{color:#efe6e3}
 #pulsePage .sc-bar.h{background:linear-gradient(90deg,#4a2a2a,#ff6f61 60%,#ff3b4a)}
 #pulsePage .sc-bar.t{background:linear-gradient(90deg,#7fb6c9,#f3b57a 60%,#ff8a5c)}
 #pulsePage .sc-bar i{box-shadow:0 0 12px 3px rgba(255,200,185,.7)}
 #pulsePage .sc-t{color:#d9cfcc}
+/* 呼吸：图不动，字放大、离上下远一点 */
 #pulsePage #brWave{height:160px!important;filter:hue-rotate(-50deg) saturate(.75) brightness(1.15)}
-#pulsePage #brPh,#pulsePage .br-l{color:#bfe3e6}
-#pulsePage #ppNote{color:#d9cfcc}
-/* 体力、绷着、嗓音：跟心率、体温一样是一行一行，不做卡片 */
-#xcBody{margin:6px 0 30px}
-#xcBody .xr{margin:0 0 26px}
-#xcBody .xh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;letter-spacing:.2em;color:#a99f9c}
-#xcBody .xh b{font-weight:400;letter-spacing:.06em;color:#f2ecea;font-size:17px}
-#xcBody .xt{position:relative;height:3px;margin-top:12px;border-radius:2px;background:rgba(255,255,255,.08)}
+#pulsePage #brPh{color:#bfe3e6;font-size:26px!important;letter-spacing:.4em;margin:56px 0 28px!important;text-shadow:0 0 14px rgba(150,220,225,.45)}
+#pulsePage .br-l{color:#bfe3e6;font-size:16px!important;margin-top:30px!important}
+#pulsePage #ppNote{color:#d9cfcc;margin-top:28px!important}
+/* 体力、绷着、嗓音：一行一行，跟心率体温一样 */
+#xcBody{margin:44px 0 20px}
+#xcBody .xr{margin:0 0 46px}
+#xcBody .xh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;letter-spacing:.2em;color:#a99f9c}
+#xcBody .xh b{font-weight:400;letter-spacing:.06em;color:#f2ecea;font-size:16px}
+#xcBody .xt{position:relative;height:3px;margin-top:16px;border-radius:2px;background:rgba(255,255,255,.08)}
 #xcBody .xt s{position:absolute;left:0;top:0;bottom:0;border-radius:2px;text-decoration:none;background:linear-gradient(90deg,#6b4a2e,#f3a35c 70%,#ffd08a);box-shadow:0 0 10px rgba(243,163,92,.55);transition:width 1s}
-#xcBody .xs{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;letter-spacing:.15em;color:#5f5856}
-#xcBody .xp{display:flex;gap:10px;margin-top:12px}
-#xcBody .xp span{flex:1;text-align:center;padding:7px 0;font-size:14px;letter-spacing:.3em;color:#5f5856;border-bottom:2px solid rgba(255,255,255,.07);transition:all .8s}
+#xcBody .xs{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;letter-spacing:.15em;color:#5f5856}
+#xcBody .xp{display:flex;gap:14px;margin-top:16px}
+#xcBody .xp span{flex:1;text-align:center;padding:8px 0;font-size:14px;letter-spacing:.3em;color:#5f5856;border-bottom:2px solid rgba(255,255,255,.07);transition:all .8s}
 #xcBody .xp span.on{color:#ffd0c4;border-bottom-color:#ff7a6c;text-shadow:0 0 10px rgba(255,122,108,.8);animation:xcTense 2.4s ease-in-out infinite}
 @keyframes xcTense{50%{opacity:.6}}
-#xcBody canvas{display:block;width:100%;height:46px;margin-top:10px}
+#xcBody canvas{display:block;width:100%;height:46px;margin-top:14px}
 </style>
 <script>
 (function(){
@@ -62,13 +65,16 @@ drawEcg=function(t){
  x.beginPath();x.arc(w-2,e[1],2.6,0,6.283);x.fill();x.shadowBlur=0;
 };}
 
-/* 体力、绷着、嗓音三行，插在体温那行后面、呼吸图前面 */
 function V(){return (typeof snap!='undefined'&&snap&&snap.vitals)||null}
+/* 找到某个元素在呼吸图同一层的那一行 */
+function rowOf(el,br){var r=el;while(r.parentElement&&!r.parentElement.contains(br))r=r.parentElement;return r}
 function build(){
  if(document.getElementById('xcBody'))return true;
  var bar=document.querySelector('#pulsePage .sc-bar.t'),br=document.getElementById('brWave');
  if(!bar||!br)return false;
- var row=bar;while(row.parentElement&&!row.parentElement.contains(br))row=row.parentElement;
+ /* 心率、体温两行也拉开 */
+ document.querySelectorAll('#pulsePage .sc-bar').forEach(function(b){var r=rowOf(b,br);if(r!==b)r.style.marginBottom='44px'});
+ var row=rowOf(bar,br);
  var el=document.createElement('div');el.id='xcBody';
  el.innerHTML='<div class="xr"><div class="xh">体 力<b id="xcSt">—</b></div><div class="xt"><s id="xcStB" style="width:0"></s></div><div class="xs"><span>撑不住</span><span>累</span><span>还行</span><span>足</span></div></div>'+
   '<div class="xr"><div class="xh">绷 着<b id="xcTe">—</b></div><div class="xp"><span id="xcP1">肩背</span><span id="xcP2">手臂</span></div></div>'+
@@ -84,7 +90,7 @@ function fill(){
   document.getElementById('xcP1').className=t.value>=.2?'on':'';document.getElementById('xcP2').className=t.value>=.4?'on':''}
  if(o){document.getElementById('xcVo').textContent=o.word;vo=o.value}
 }
-/* 嗓音：一条贴底走的低频线，越低哑越粗、越毛 */
+/* 嗓音：贴底走的低频线，越低哑越粗、越毛 */
 function voice(t){
  var c=document.getElementById('xcVoC');if(c){
  var w=c.clientWidth,h=c.clientHeight;if(w){
@@ -99,3 +105,4 @@ function voice(t){
 fill();setInterval(fill,2000);requestAnimationFrame(voice);
 })();
 </script>
+<!-- /xc-pulseT -->
