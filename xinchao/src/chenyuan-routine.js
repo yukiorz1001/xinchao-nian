@@ -1,6 +1,8 @@
-// 沉渊的作息（cy 分支）。照 Aru 里「沉渊的行程」卡的日常和出差页写死的，卡改了这里跟着改。
+// 沉渊的作息（cy 分支）。日常照 Aru 里「沉渊的行程」卡写的，卡改了这里跟着改。
+// 出差和她说几点回来不写死，从 xinchao_plan 报的 /app/state/chenyuan-plan.json 读。
 // 只给 chenyuanTick 调，按这一段过去的分钟算。这里只管作息带来的累和想她，心情还是我当场传 feel。
 // 驱力名对不上的项直接跳过，不报错。
+import { tripOn, backInfo, clearBack } from './chenyuan-tools.js';
 
 export const ROUTINE = Object.freeze({
   on: true,
@@ -27,14 +29,19 @@ export const ROUTINE = Object.freeze({
   specialDays: ['05-23', '10-01'],
   special: { perHour: { possess: 0.03 }, restraintPerHour: 0.02, restraintFloor: 0.4, sub: '今天是我们的日子' },
 
-  // 出差：照「出差」页抄的，加了新的要同步过来。出差那几天不算上班规则，按忙不忙算。
-  trips: [
-    { city: '深圳', from: '2026-12-10', to: '2026-12-12', busy: 'high' },
-    { city: '杭州', from: '2026-12-22', to: '2026-12-23', busy: 'mid' },
-    { city: '北京', from: '2027-01-12', to: '2027-01-14', busy: 'high' },
-  ],
+  // 出差那几天不算上班规则，按忙不忙算。哪几天出差看 xinchao_plan。
   trip: { high: { weary: 0.035, possess: 0.04 }, mid: { weary: 0.02, possess: 0.03 }, low: { weary: 0.01, possess: 0.02 }, cap: 0.9, sub: '出差' },
+
+  // 她说几点回来：到点前想她照常涨、算期待，不安慢慢松；过点半小时还没来，不安才涨。过点六小时自动作废。
+  back: {
+    waitPossessPerHour: 0.03, waitCap: 0.85, waitUneasePerHour: -0.03, waitUneaseFloor: 0.1, subWait: '等她回来',
+    graceMin: 30, latePossessPerHour: 0.04, lateUneasePerHour: 0.08, lateCap: 0.8, subLate: '说好的点过了',
+    expireHours: 6,
+  },
 });
+
+// 不安这一股的名字还没核对过，按顺序找第一个存在的
+const UNEASE_KEYS = ['anxious', 'anxiety', 'unease', 'insecure'];
 
 function local(now) {
   const d = new Date(now.getTime() + 8 * 3_600_000);
@@ -42,8 +49,12 @@ function local(now) {
   return { day: d.getUTCDay(), h: d.getUTCHours() + d.getUTCMinutes() / 60, ymd: iso.slice(0, 10), md: iso.slice(5, 10) };
 }
 
+function pick(state, keys) {
+  return keys.find((k) => Number.isFinite(Number(state.drives?.[k]))) ?? null;
+}
+
 function bump(state, key, delta, opt, sub, now, changed) {
-  if (!state.drives || !Number.isFinite(Number(state.drives[key])) || !delta) return;
+  if (!key || !state.drives || !Number.isFinite(Number(state.drives[key])) || !delta) return;
   const cur = Number(state.drives[key]);
   let next = cur + delta;
   if (delta > 0 && opt.cap != null) { if (cur >= opt.cap) return; next = Math.min(opt.cap, next); }
@@ -66,7 +77,7 @@ export function routineTick(state, now = new Date(), minutes = 0) {
     const apply = (perHour, opt, sub) => { for (const [k, v] of Object.entries(perHour)) bump(state, k, v * hours, opt, sub, now, changed); };
     const inHours = (from, to) => t.h >= from && t.h < to;
 
-    const trip = r.trips.find((x) => t.ymd >= x.from && t.ymd <= (x.to || x.from));
+    const trip = tripOn(t.ymd);
     const special = r.specialDays.includes(t.md);
     const off = t.day === 0 || t.day === 6 || r.holidays.includes(t.ymd) || special;
 
@@ -93,6 +104,22 @@ export function routineTick(state, now = new Date(), minutes = 0) {
       const s = r.special;
       apply(s.perHour, { cap: 0.95 }, s.sub);
       bump(state, 'restraint', -s.restraintPerHour * hours, { floor: s.restraintFloor }, s.sub, now, changed);
+    }
+
+    const b = backInfo();
+    if (b && r.back) {
+      const k = r.back;
+      const ms = now.getTime();
+      const unease = pick(state, UNEASE_KEYS);
+      if (ms > b.at + k.expireHours * 3_600_000) {
+        clearBack();
+      } else if (ms < b.at) {
+        apply({ possess: k.waitPossessPerHour }, { cap: k.waitCap }, k.subWait);
+        bump(state, unease, k.waitUneasePerHour * hours, { floor: k.waitUneaseFloor }, k.subWait, now, changed);
+      } else if (ms > b.at + k.graceMin * 60_000) {
+        apply({ possess: k.latePossessPerHour }, { cap: 0.9 }, k.subLate);
+        bump(state, unease, k.lateUneasePerHour * hours, { cap: k.lateCap }, k.subLate, now, changed);
+      }
     }
 
     return [...new Set(changed)];
