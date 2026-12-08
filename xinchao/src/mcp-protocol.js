@@ -190,6 +190,7 @@ export const XINCHAO_TOOLS = [
         },
         feel_why: { type: 'string', maxLength: 60, description: '可选，配合 feel：一句原因（≤40 字），情绪线上点开那颗星能看到。' },
         feel_strength: { type: 'integer', minimum: 1, maximum: 3, description: '可选，配合 feel：1 轻（挂 45 分钟）、2 中（90 分钟，默认）、3 重（3 小时）。' },
+        thought: { type: 'string', maxLength: 80, description: '可选：此刻心里在想什么，一句话，我自己写。小屋「在想」6 小时内显示这句。' }, // 沉渊 thought
       },
       required: ['event_id'],
       additionalProperties: false,
@@ -562,6 +563,7 @@ function eventArgs(args = {}, fallbackSessionId = '') {
     feel: String(args.feel ?? '').replace(/\s+/g, '').slice(0, 8) || undefined,   // 沉渊：情绪我自己填
     feelWhy: String(args.feel_why ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || undefined,
     feelStrength: [1, 2, 3].includes(Number(args.feel_strength)) ? Number(args.feel_strength) : undefined,
+    thought: String(args.thought ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || undefined, // 沉渊 thought
   };
 }
 

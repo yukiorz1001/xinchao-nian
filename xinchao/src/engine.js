@@ -1,3 +1,4 @@
+import { applySelfThought } from './self-thought.js'; // 沉渊 thought
 // 【引擎】驱力的核心计算：每 15 分钟结算一次涨落、互动事件怎么推驱力、饱和与去饱和、冲突记仇、浮现。
 // 代码地图见 src/README.md。
 
@@ -986,6 +987,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   if (overlayTone && overlayTone !== 'neutral') blendEmotionTowardTone(state, overlayTone, now);
   // 沉渊：情绪我自己填（feel / feel_why / feel_strength），不看互动名额、不看小模型
   if (event.feel) applySelfFeel(state, { feel: event.feel, why: event.feelWhy, strength: event.feelStrength }, now);
+  if (event.thought) applySelfThought(state, event.thought, now); // 沉渊 thought
 
   // Additive deltas (backward-compatible)
   for (const [key, delta] of Object.entries(event.driveDeltas ?? {})) {
