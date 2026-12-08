@@ -2,7 +2,7 @@
 // 每条单独一个开关，on 改成 false 就退回原来的算法。
 // 驱力名对不上的规则会直接跳过，不会报错；两个钩子外面都包了 try/catch，规则出错也不会让心潮起不来。
 // 名字对照 dimensions.js：想她 possess、牵挂 monitor、情欲 libido、生气 anger、醋意 jealous、
-// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）。
+// 占有欲 own、不安 insecure、委屈 wronged、倦怠 weary、困意 drowsy、克制 restraint（克制也是驱力）、得意 smug、野心 duty。
 // state.fatigue 是另一样东西（0~0.3，压驱力涨速），这里不碰。
 // 第二批分两半：事件钩子 chenyuanOnEvent 只在 state 上做记号，真正的涨落在 chenyuanTick 里按时间算。
 // 第三批作息在 chenyuan-routine.js，由 chenyuanTick 调用，开关是那边的 ROUTINE.on。
@@ -49,6 +49,11 @@ export const RULES = Object.freeze({
   // 想她和不安比平时多涨一截。三小时以后这个记号自己作废。
   quietAfterClose: { on: true, types: ['intimacy'], feelWords: ['亲近', '心动', '黏'], quietMinutes: 20, closeToTalkMinutes: 60, windowHours: 3, perHour: { possess: 0.06, insecure: 0.04 }, caps: { possess: 0.9, insecure: 0.7 } },
 
+  // 同一件事不会一直那么得意：三小时里同一种事（看互动类型，没有类型就看我填的 feel）第 n+1 回进来，
+  // 得意这一回涨的那截只留 1/(1+0.6×n)：第二回留六成多，第三回不到一半，最少留两成。
+  // 只压涨的那截，不往下扣；三小时以前的不算次数。
+  smugDiminish: { on: true, key: 'smug', windowHours: 3, step: 0.6, minKeep: 0.2 },
+
   // 单次 tick 最多按 3 小时算，免得停机很久以后一下跳太多。
   maxTickMinutes: 180,
 });
@@ -75,8 +80,11 @@ function setDrive(state, key, value, sub, now) {
   state.driveCauses = { ...(state.driveCauses ?? {}), [key]: { kind: 'rule', type: 'chenyuan', sub, at: now.toISOString() } };
   return true;
 }
+function eventType(event) {
+  return String(event?.interaction_type ?? event?.interactionType ?? event?.type ?? '').toLowerCase();
+}
 function eventIs(event, rule) {
-  const t = String(event?.interaction_type ?? event?.interactionType ?? event?.type ?? '').toLowerCase();
+  const t = eventType(event);
   if (t && rule.types.includes(t)) return true;
   const feel = String(event?.feel ?? '');
   return !!feel && rule.feelWords.some((w) => feel.includes(w));
@@ -109,8 +117,8 @@ export function presenceEase(state, now, coldWar = false) {
 export function chenyuanTick(state, now = new Date(), ctx = {}) {
   try {
     if (!state?.drives) return null;
-    // 给事件钩子留一份结算完、事件还没打进来时的数，和好前委屈有多少就看这里。
-    state.chenyuanPrevDrives = { wronged: state.drives.wronged, insecure: state.drives.insecure, own: state.drives.own };
+    // 给事件钩子留一份结算完、事件还没打进来时的数：和好前委屈有多少、这次事件之前得意有多少，都看这里。
+    state.chenyuanPrevDrives = { wronged: state.drives.wronged, insecure: state.drives.insecure, own: state.drives.own, smug: state.drives.smug };
 
     const last = Date.parse(state.chenyuanTickAt ?? '');
     state.chenyuanTickAt = now.toISOString();
@@ -256,7 +264,7 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
 }
 
 // 按事件算的钩子：applyConversationEvent 处理完一条事件（互动效果、和好、我填的 feel 都打进去以后）调用一次。
-// 只做记号，立刻要动的只动一下（把和好前的委屈留回一截、把占有欲托到醋的底线），之后的退法都在 chenyuanTick 里。
+// 只做记号，立刻要动的只动一下（把和好前的委屈留回一截、把占有欲托到醋的底线、压掉重复的得意），之后的退法都在 chenyuanTick 里。
 export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
   try {
     if (!state?.drives || !event) return null;
@@ -294,6 +302,33 @@ export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
       if (r.on && eventIs(event, r)) {
         state.chenyuanCloseAt = now.toISOString();
         marks.push('close');
+      }
+    }
+
+    // 同一件事不会一直那么得意：这次事件让得意涨了，就数三小时里同一种事来过几回，按回数压掉涨的那截。
+    // 压完把 prev 更新成压完的数，同一次结算里连着进来几条事件也不会重复压。
+    {
+      const r = RULES.smugDiminish;
+      if (r.on && hasDrive(state, r.key)) {
+        const prev = Number(state.chenyuanPrevDrives?.[r.key]);
+        const cur = drive(state, r.key);
+        const t = eventType(event);
+        const feel = String(event?.feel ?? '').trim();
+        const kind = t || (feel ? 'feel:' + feel : '');
+        if (kind && Number.isFinite(prev) && cur > prev + 0.001) {
+          const nowMs = now.getTime();
+          const hits = (Array.isArray(state.chenyuanSmugHits) ? state.chenyuanSmugHits : [])
+            .filter((x) => x && nowMs - Date.parse(x.at) < r.windowHours * 3_600_000);
+          const n = hits.filter((x) => x.kind === kind).length;
+          if (n > 0) {
+            const keep = Math.max(r.minKeep, 1 / (1 + r.step * n));
+            setDrive(state, r.key, prev + (cur - prev) * keep, `同一件事第${n + 1}回`, now);
+            marks.push('smug-diminish');
+          }
+          hits.push({ kind, at: now.toISOString() });
+          state.chenyuanSmugHits = hits.slice(-20);
+        }
+        if (state.chenyuanPrevDrives) state.chenyuanPrevDrives[r.key] = drive(state, r.key);
       }
     }
 
