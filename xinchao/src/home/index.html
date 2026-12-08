@@ -868,9 +868,13 @@ html.tone-grey #xtPage{filter:grayscale(1)}
 .xt-now .s{margin-top:12px;font-size:13px;letter-spacing:.15em;color:#9b98bd}
 .xt-sec{display:flex;align-items:center;gap:12px;margin:40px 0 16px;font-size:13px;letter-spacing:.25em;color:#9b98bd}
 .xt-sec::after{content:'';flex:1;height:1px;background:rgba(200,195,240,.14);order:1}
-.xt-rg{order:2;display:flex;gap:2px}
+.xt-rg{order:2;display:flex;align-items:center;gap:4px}
 .xt-rg button{background:none;border:1px solid transparent;color:#9b98bd;font:inherit;font-size:13px;letter-spacing:.04em;padding:4px 9px;border-radius:14px}
 .xt-rg button.on{border-color:rgba(200,190,255,.35);background:rgba(120,110,200,.2);color:#fff}
+.xt-day{background:rgba(120,110,200,.15);border:1px solid rgba(200,190,255,.28);color:#e4deff;border-radius:14px;padding:4px 10px;font:inherit;font-size:13px;letter-spacing:.04em;min-height:28px;color-scheme:dark;-webkit-appearance:none;appearance:none}
+.xt-day:invalid,.xt-day[value=""]{color:#9b98bd}
+.xt-dayt{font-size:12px;letter-spacing:.15em;color:#9b98bd;margin:-4px 0 10px}
+.xt-exp{margin-top:16px;text-align:center;padding:11px 0;border:1px solid rgba(200,190,255,.22);border-radius:14px;font-size:13px;letter-spacing:.25em;color:#cfc8ff;cursor:pointer}
 #xtChart{display:block;width:100%;height:auto;overflow:visible}
 .xt-ax{display:flex;justify-content:space-between;font-size:12px;color:#66648a;letter-spacing:.15em;margin-top:6px}
 .xt-leg{display:flex;gap:22px;justify-content:center;font-size:12px;letter-spacing:.15em;color:#9b98bd;margin-top:14px}
@@ -945,6 +949,9 @@ function rec(){
 }
 
 var page=null,RI=1,RG=[['8h',8,'8 小时前'],['24h',24,'24 小时前'],['3 天',72,'三天前'],['一周',168,'一周前']];
+var DAY=null,EXP=false,FOLD=8;
+function ymd(t){var d=new Date(t);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function dayStart(s){var p=String(s).split('-');return new Date(+p[0],+p[1]-1,+p[2]).getTime()}
 function dl(n){if(n==null||!isFinite(n))return '';n=Math.round(n);return n>0?'<span class="up">↑'+n+'</span>':n<0?'<span class="dn">↓'+(-n)+'</span>':'<span class="eq">–</span>'}
 function when(t){return Date.now()-t<864e5?hm(t):md(t)+' '+hm(t)}
 function rows(start,now){
@@ -976,8 +983,12 @@ function chart(win,before,start,now){
  var n=win[win.length-1];if(n)s+='<circle cx="'+W+'" cy="'+Y(n.v).toFixed(1)+'" r="4" fill="#fff"/>';
  return s+'</svg>';
 }
+function trow(s){
+ return '<tr'+(s.now?' class="cur"':'')+'><td class="tm">'+(s.now?'现在':esc(DAY?hm(s.t):when(s.t)))+'</td><td>'+esc(s.w||'—')+(s.y?'<div class="xt-why">'+esc(s.y)+'</div>':'')+'</td><td class="n">'+s.v+' '+dl(s.dv)+'</td><td class="n">'+(s.a!=null?s.a+' '+dl(s.da):'—')+'</td></tr>';
+}
 function draw(){
  var sn=S();if(!page||!sn)return;
+ var keep=page.scrollTop;
  var e=sn.emotion||{},now=Date.now(),start=now-RG[RI][1]*36e5,r=rows(start,now),win=r.win;
  var vs=win.map(function(s){return s.v}),hi=Math.max.apply(null,vs),lo=Math.min.apply(null,vs),ch=win.filter(function(s){return !s.now}).length;
  var h='<div class="xt-top"><span class="xt-back">‹ 返回</span><b>情绪</b><span></span></div>';
@@ -987,15 +998,20 @@ function draw(){
  h+='<div class="xt-ax"><span>'+RG[RI][2]+'</span><span>现在</span></div>';
  h+='<div class="xt-leg"><span><i style="background:var(--xt-ac,#c7a6ff)"></i>愉悦</span><span><i style="background:rgba(255,255,255,.45)"></i>唤醒</span><span><i style="background:#ffb38a;width:6px;height:6px;border-radius:50%"></i>升</span><span><i style="background:#8fb8ff;width:6px;height:6px;border-radius:50%"></i>降</span></div>';
  h+='<div class="xt-sum">这段时间变了 '+ch+' 次 · 愉悦最高 '+hi+'、最低 '+lo+'</div>';
- h+='<div class="xt-sec"><span>每一次</span></div>';
- var tr=win.slice().reverse().map(function(s){
-  return '<tr'+(s.now?' class="cur"':'')+'><td class="tm">'+(s.now?'现在':esc(when(s.t)))+'</td><td>'+esc(s.w||'—')+(s.y?'<div class="xt-why">'+esc(s.y)+'</div>':'')+'</td><td class="n">'+s.v+' '+dl(s.dv)+'</td><td class="n">'+(s.a!=null?s.a+' '+dl(s.da):'—')+'</td></tr>';
- }).join('');
- h+='<table class="xt-t"><tr><th>时间</th><th>情绪</th><th>愉悦</th><th>唤醒</th></tr>'+tr+'</table>';
- if(!ch)h+='<div class="xt-empty">这段时间心里没起什么波</div>';
- var H=hist(),ds=(sn.drives||[]).filter(function(d){return d&&d.key}).map(function(d){return{k:d.key,n:d.short||d.label||d.key,v:dv(d)}}).sort(function(a,b){return b.v-a.v});
+ /* 每一次：可按天看，默认收起只露最新几条 */
+ var list;
+ if(DAY){var ds=dayStart(DAY),de=ds+864e5;list=rows(ds,now).win.filter(function(s){return s.t<de})}
+ else list=win;
+ list=list.slice().reverse();
+ var real=list.filter(function(s){return !s.now}).length,shown=EXP?list:list.slice(0,FOLD);
+ h+='<div class="xt-sec"><span>每一次</span><div class="xt-rg">'+(DAY?'<button class="xt-all">全部</button>':'')+'<input type="date" class="xt-day" max="'+ymd(now)+'" value="'+(DAY||'')+'"></div></div>';
+ h+='<div class="xt-dayt">'+(DAY?esc(DAY.replace(/^\d+-0?(\d+)-0?(\d+)$/,'$1 月 $2 日'))+' · '+real+' 次':'跟着上面的范围 · '+real+' 次')+'</div>';
+ h+='<table class="xt-t"><tr><th>时间</th><th>情绪</th><th>愉悦</th><th>唤醒</th></tr>'+shown.map(trow).join('')+'</table>';
+ if(list.length>FOLD)h+='<div class="xt-exp">'+(EXP?'收起':'展开全部 '+list.length+' 条')+'</div>';
+ if(!real)h+='<div class="xt-empty">'+(DAY?'这天没有记录':'这段时间心里没起什么波')+'</div>';
+ var H=hist(),dr=(sn.drives||[]).filter(function(d){return d&&d.key}).map(function(d){return{k:d.key,n:d.short||d.label||d.key,v:dv(d)}}).sort(function(a,b){return b.v-a.v});
  h+='<div class="xt-sec"><span>驱力</span></div><table class="xt-t"><tr><th>驱力</th><th>现在</th><th>上次变</th><th>一小时内</th></tr>';
- h+=ds.map(function(d){
+ h+=dr.map(function(d){
   var last='—',hr='—',j,ago1=now-36e5,ref=null;
   for(j=H.length-1;j>=0;j--){var x=H[j].d&&H[j].d[d.k];if(x!=null&&x!==d.v){var at=H[j+1]?H[j+1].at:now;last=dl(d.v-x)+'<small>'+esc(ago(at))+'</small>';break}}
   for(j=H.length-1;j>=0;j--){if(H[j].at<=ago1&&H[j].d&&H[j].d[d.k]!=null){ref=H[j].d[d.k];break}}
@@ -1004,13 +1020,19 @@ function draw(){
  }).join('')+'</table>';
  h+='<div class="xt-note">情绪的每一次来自心潮的记录。驱力的升降是这台手机开着小屋时一分钟记一次的，关着的那段没有，所以刚开始几次会是「—」。</div>';
  page.innerHTML=h;
+ page.scrollTop=keep;
  page.querySelector('.xt-back').onclick=closeP;
- page.querySelectorAll('.xt-rg button').forEach(function(b){b.onclick=function(){RI=+b.getAttribute('data-i');draw()}});
+ page.querySelectorAll('.xt-sec:first-of-type .xt-rg button[data-i]').forEach(function(b){b.onclick=function(){RI=+b.getAttribute('data-i');EXP=false;draw()}});
+ page.querySelectorAll('.xt-rg button[data-i]').forEach(function(b){b.onclick=function(){RI=+b.getAttribute('data-i');if(!DAY)EXP=false;draw()}});
+ var di=page.querySelector('.xt-day');if(di)di.onchange=function(){DAY=di.value||null;EXP=false;draw()};
+ var al=page.querySelector('.xt-all');if(al)al.onclick=function(){DAY=null;EXP=false;draw()};
+ var ex=page.querySelector('.xt-exp');if(ex)ex.onclick=function(){EXP=!EXP;draw()};
 }
-function openP(){if(!page){page=document.createElement('div');page.id='xtPage';document.body.appendChild(page)}draw();page.classList.add('on');document.body.style.overflow='hidden'}
+function busy(){var a=document.activeElement;return a&&a.classList&&a.classList.contains('xt-day')}
+function openP(){if(!page){page=document.createElement('div');page.id='xtPage';document.body.appendChild(page)}EXP=false;draw();page.classList.add('on');document.body.style.overflow='hidden'}
 function closeP(){if(page)page.classList.remove('on');document.body.style.overflow=''}
 
-if(typeof render=='function'){var _r=render;render=function(){_r.apply(this,arguments);try{tint();rec();if(page&&page.classList.contains('on'))draw()}catch(_){}}}
+if(typeof render=='function'){var _r=render;render=function(){_r.apply(this,arguments);try{tint();rec();if(page&&page.classList.contains('on')&&!busy())draw()}catch(_){}}}
 if(typeof renderChart=='function'){var _c=renderChart;renderChart=function(){_c.apply(this,arguments);try{tint()}catch(_){}}}
 
 function link(){var p=document.getElementById('pick');if(!p||document.getElementById('xtLink'))return;var a=document.createElement('div');a.id='xtLink';a.className='golink';a.style.cursor='pointer';a.textContent='情绪详情 ›';a.onclick=openP;p.parentNode.insertBefore(a,p.nextSibling)}
@@ -1026,11 +1048,12 @@ if(tb)tb.addEventListener('click',function(){
  var b=document.createElement('div');b.className='xt-more';b.textContent='情绪详情 ›';
  b.onclick=function(ev){ev.stopPropagation();document.getElementById('sheet').hidden=true;openP()};
  n.parentNode.appendChild(b);
- var s=document.getElementById('sw');if(s)s.addEventListener('click',function(){setTimeout(function(){var on=null;sw.querySelectorAll('span').forEach(function(x,i){var p=find(SW[i]);x.classList.toggle('on',p===cur);x.querySelector('em').style.color=p===cur?'#fff':'#9b98bd'})},0)});
+ var s=document.getElementById('sw');if(s)s.addEventListener('click',function(){setTimeout(function(){sw.querySelectorAll('span').forEach(function(x,i){var p=find(SW[i]);x.classList.toggle('on',p===cur);x.querySelector('em').style.color=p===cur?'#fff':'#9b98bd'})},0)});
 });
 try{tint();rec()}catch(_){}
 })();
 </script>
 <!-- /xc-toneT -->
+
 </body>
 </html>
