@@ -102,7 +102,7 @@ function soothedRecently(state, nowMs) {
 function inColdWar(state, nowMs) {
   const ep = state.conflictEpisode;
   const last = Date.parse(ep?.lastAt ?? '');
-  return !!(ep && !ep.reconciled && Number.isFinite(last) && nowMs - last < COLD_WAR_MAX_MS);
+  return !!(ep && state.grudge && !ep.reconciled && Number.isFinite(last) && nowMs - last < COLD_WAR_MAX_MS);
 }
 function pressGrowth(key, state, nowMs, isNight = false, ng = null) {
   const dim = DIMENSIONS[key];
