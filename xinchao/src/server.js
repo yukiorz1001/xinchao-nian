@@ -15,6 +15,7 @@ import { StateStore } from './state-store.js';
 import { ModelClient } from './model-client.js';
 import { OmbreClient, parseSurfacedDomains } from './ombre-client.js';
 import { BarkClient } from './bark-client.js';
+import { chenyuanNeedsHer } from './chenyuan-wake.js';
 import { readOmbreHeartbeat } from './heartbeat-store.js';
 import { buildContextEnvelope, contextDeliveryState, recordContextDelivery, buildNowCompact } from './context-envelope.js';
 import { TransitionJournal } from './transition-journal.js';
@@ -463,7 +464,7 @@ async function runCycle() {
       }
     }
 
-    if (!config.shadowMode && config.bark.enabled && proactiveContactIsIdle && !dreamCreated && proactiveBarkAllowed(state, now, config.bark.autonomousMinIntervalHours, config.bark.maxPerDay, config.bark.minDrive)) {
+    if (!config.shadowMode && config.bark.enabled && (proactiveContactIsIdle || chenyuanNeedsHer(state, now)) && !dreamCreated && proactiveBarkAllowed(state, now, config.bark.autonomousMinIntervalHours, config.bark.maxPerDay, config.bark.minDrive)) {
       let selected;
       let modelFailed = false;
       // 只取一次：selectUniqueBark 去重失败时会重试生成，材料跟着重取的话
