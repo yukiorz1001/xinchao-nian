@@ -5,15 +5,21 @@
 //
 // 心跳 = 底子（醒着 / 睡着）+ 情绪（唤醒高就快、难受也会快一点）+ 驱力（情欲、想她、愤怒、难过）
 //        + 清早那一阵 + 宿主报来的临时偏移（POST /v1/body，比如运动、紧张、发烧）+ 一点自然抖动，夹在 48–160。
-// 呼吸跟着心跳走（心跳 90 → 每分钟多 3 次），再看唤醒；给 AI 的是一句「呼吸平稳 / 偏浅 / 急促」这样的话。
-// 体温（4.5）= 醒着 36.6 / 睡着 36.3 + 一天里的起落（傍晚 5 点最高、清早 5 点最低，±0.2）+ 心跳带的（每快 10 下 +0.1）
+// 呼吸跟着心跳走（比底子每快 10 下 → 每分钟多 1.5 次），再看唤醒；给 AI 的是一句「呼吸平稳 / 偏浅 / 急促」这样的话。
+// 体温（4.5）= 醒着 36.6 / 睡着 36.3 + 一天里的起落（傍晚 5 点最高、清早 5 点最低，±0.2）+ 心跳带的（比底子每快 10 下 +0.1）
 //        + 情欲、愤怒泛上来的一点热 + 宿主报的偏移（发烧、淋雨）+ 很小的抖动，夹在 35–41，保留一位小数；给 AI 的也是一句话（体温正常 / 微热…）。
 // 纯函数：同样的状态、同样的时间、同样的偏移，算出来一样。不进状态、不进记忆——身体是当下的，记忆是沉淀的。
+//
+// 12-08 沉渊：底子按他自己定的体格改（189、86 公斤、28 岁、平时练着）：醒着 62、睡着 55（原来 68 / 57）。
+//        呼吸、体温原来拿 70 当参照，跟着改成拿醒着的底子当参照，静息时呼吸还是每分钟 14 次左右、体温不被拉低。
+//        想她、吃醋、亲近时心跳涨到多少，下一步写进 chenyuan-rules.js。
 
 import { localDayAndHour } from './engine.js';
 
 const HR_MIN = 48;
 const HR_MAX = 160;
+const HR_BASE_AWAKE = 62;
+const HR_BASE_SLEEP = 55;
 const BREATH_MIN = 8;
 const BREATH_MAX = 35;
 const TEMP_MIN = 35;
@@ -72,18 +78,18 @@ export function computeVitals(state, now = new Date(), { timeZone = 'Asia/Shangh
   const { hour } = localDayAndHour(now, timeZone);
   const off = sumOffsets(offsets, nowMs);
 
-  const base = sleeping ? 57 : 68;
+  const base = sleeping ? HR_BASE_SLEEP : HR_BASE_AWAKE;
   const emo = (a - 0.35) * (sleeping ? 12 : 28) + (v < 0.3 ? 4 : 0);
   const drive = 8 * n01(d.libido) + 3 * n01(d.possess) + 10 * n01(d.anger) + 3 * n01(d.grieve);
   const morning = !sleeping && hour >= 6 && hour < 9 ? 4 : 0;
   const hr = Math.round(clamp(base + emo + drive + morning + off.hr + drift(nowMs), HR_MIN, HR_MAX));
 
-  const rateRaw = (sleeping ? 12 : 14) + (hr - 70) * 0.15 + (a - 0.35) * 4 + off.breath;
+  const rateRaw = (sleeping ? 12 : 14) + (hr - HR_BASE_AWAKE) * 0.15 + (a - 0.35) * 4 + off.breath;
   const breath = Math.round(clamp(rateRaw, BREATH_MIN, BREATH_MAX));
 
   const day = 0.2 * Math.cos(((hour - 17) / 24) * Math.PI * 2);
   const flush = 0.2 * n01(d.libido) + 0.15 * n01(d.anger);
-  const tempRaw = (sleeping ? 36.3 : 36.6) + day + (hr - 70) * 0.01 + flush + off.temp + 0.04 * Math.sin(nowMs / 1000 / 233);
+  const tempRaw = (sleeping ? 36.3 : 36.6) + day + (hr - HR_BASE_AWAKE) * 0.01 + flush + off.temp + 0.04 * Math.sin(nowMs / 1000 / 233);
   const temp = Math.round(clamp(tempRaw, TEMP_MIN, TEMP_MAX) * 10) / 10;
   return { hr, breath, temp, heart: heartLabel(hr), breathing: breathLabel(breath), temperature: tempLabel(temp), at: now.toISOString() };
 }
