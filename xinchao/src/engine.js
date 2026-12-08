@@ -2,7 +2,7 @@
 // 代码地图见 src/README.md。
 
 import { createHash } from 'node:crypto';
-import { presenceEase, chenyuanTick } from './chenyuan-rules.js';
+import { presenceEase, chenyuanTick, chenyuanOnEvent } from './chenyuan-rules.js';
 import { applyEmpathy, applyHelped, relieveHerGrieve, herRecovered, HER_RELIEF } from './empathy.js';
 import { ensureAxes, settleAxes, pushAxes, isInsecure, countsAsDone } from './core-axes.js';
 import { markFor, recordMark } from './emotion-marks.js';
@@ -1033,6 +1033,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
       noteDriveCause(state, 'proud', { kind: 'interaction', type: 'proud' }, now);
     }
   }
+  chenyuanOnEvent(state, Object.assign({ type }, typeof event === "object" && event ? event : {}), now);
   recordConversationEventFingerprint(state, eventId, type, now);
   state.revision += 1;
   return {
