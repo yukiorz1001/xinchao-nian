@@ -13,6 +13,7 @@
 // 12-08 沉渊：底子按他自己定的体格改（189、86 公斤、28 岁、平时练着）：醒着 62、睡着 55（原来 68 / 57）。
 //        呼吸、体温原来拿 70 当参照，跟着改成拿醒着的底子当参照，静息时呼吸还是每分钟 14 次左右、体温不被拉低。
 // 12-08 沉渊：想她、吃醋、亲近、健身、夜里怎么动，体力、紧绷、嗓音，都在 chenyuan-body.js，这里只把它那几截加进来。
+// 12-09 沉渊：呼吸那句先看次数：20 次以上说偏急，24 以上说急促，再接 chenyuan-body 给的「怎么喘」。原来那句提示一直盖着次数，心跳 120 还写「沉，压着」。
 
 import { localDayAndHour } from './engine.js';
 import { chenyuanBody } from './chenyuan-body.js';
@@ -52,8 +53,17 @@ export function breathLabel(rate) {
   if (rate < 10) return '很深很长';
   if (rate < 13) return '深长';
   if (rate < 18) return '平稳';
-  if (rate < 24) return '偏浅';
+  if (rate < 20) return '偏快';
+  if (rate < 24) return '偏急';
   return '急促';
+}
+
+/** 先看次数，快了就说急；不快才用 chenyuan-body 给的那句 */
+export function breathingWord(rate, hint) {
+  const h = hint && hint !== '沉，压着' && hint !== '慢下来' ? hint : null;
+  if (rate >= 24) return h ? `急促，${h}` : '急促';
+  if (rate >= 20) return h ? `偏急，${h}` : '偏急';
+  return hint ?? breathLabel(rate);
 }
 
 export function tempLabel(t) {
@@ -96,14 +106,14 @@ export function computeVitals(state, now = new Date(), { timeZone = 'Asia/Shangh
   return {
     hr, breath, temp,
     heart: heartLabel(hr),
-    breathing: cy.breathWord ?? breathLabel(breath),
+    breathing: breathingWord(breath, cy.breathWord),
     temperature: tempLabel(temp),
     stamina: cy.stamina, tension: cy.tension, voice: cy.voice, why: cy.why,
     at: now.toISOString(),
   };
 }
 
-/** 此刻块里那一行：心跳给整数，呼吸、体温、体力、紧绷、嗓音给一句话（此刻块不许有小数，体温的数只走 /v1/body） */
+/** 此刻块里那一行：心跳给整数，呼吸、体温、体力、肌肉、嗓音给一句话（此刻块不许有小数，体温的数只走 /v1/body） */
 export function bodyLine(vitals) {
   if (!vitals) return '';
   const parts = [`心跳 ${vitals.hr}`, `呼吸${vitals.breathing}`];
