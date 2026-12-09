@@ -3,6 +3,7 @@
 #   1. 「主要」模式星系转快（.0017 -> .0042）
 #   2. 脉页「绷着」改叫「肌肉」，部位换成 下颌/肩背/手臂/手/腰腹，按服务端给的 parts 亮
 #   3. 入口：右下角一颗暖色「✧ 更多」，点开是 叫醒记录 / 记忆星图 / 星核 / 信和账本
+#      按钮层级压在所有弹层和子页（色调/欲望弹层 z5、脉页 z50、情绪详情 z60）下面，进子页就被盖住
 #      记忆星图：进原版「内在」，只留星图那一块；星核：进「时光」，只留星核那块
 #      信和账本：进原版「小屋」整页。找不到那一块就退回整页
 #   4. 拥抱做进我们自己的此刻页（梦上面）
@@ -36,7 +37,7 @@ else:
 # ---------- index.html ----------
 P = ROOT / 'home' / 'index.html'
 s = P.read_text(encoding='utf-8')
-if 'id="xc-ob5"' in s:
+if 'id="xc-ob6"' in s:
     print('index.html 已经是最新这版，跳过')
     sys.exit(0)
 
@@ -52,7 +53,7 @@ REPL = [
 
 BLOCK = r'''
 <style id="xc-ob-css">
-#obFab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 22px);z-index:70;height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:.2em;font-weight:500;color:#2a1630;background:linear-gradient(135deg,#ffd9a8,#ff9ec7);box-shadow:0 0 18px rgba(255,170,200,.55),0 4px 14px rgba(0,0,0,.45);cursor:pointer;user-select:none;-webkit-user-select:none}
+#obFab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 22px);z-index:4;height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:.2em;font-weight:500;color:#2a1630;background:linear-gradient(135deg,#ffd9a8,#ff9ec7);box-shadow:0 0 18px rgba(255,170,200,.55),0 4px 14px rgba(0,0,0,.45);cursor:pointer;user-select:none;-webkit-user-select:none}
 #obMenu{position:fixed;inset:0;z-index:75;background:rgba(5,6,20,.55)}
 #obMenu[hidden]{display:none!important}
 .ob-box{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom) + 76px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:16px;background:rgba(36,22,52,.96);border:1px solid rgba(255,170,200,.4);box-shadow:0 0 22px rgba(255,160,200,.25)}
@@ -76,7 +77,7 @@ BLOCK = r'''
 #hugCard button:disabled{opacity:.45}
 #hugCard input[type=time]{font:inherit;font-size:14px;color:#efeaff;background:rgba(10,10,40,.6);border:1px solid rgba(200,190,255,.3);border-radius:10px;padding:6px 10px;color-scheme:dark}
 </style>
-<script id="xc-ob5">
+<script id="xc-ob6">
 (function(){
 var BASE='/brain/';
 // [菜单上的字, 原版那页的字, 只留含这几个字的那一块(空=整页)]
@@ -202,7 +203,7 @@ tick();setInterval(tick,1500);
 </script>
 '''
 
-# 之前的版本（xc-ob / xc-ob2 / xc-ob3 / xc-ob4）先拿掉
+# 之前的版本（xc-ob / xc-ob2 … xc-ob5）先拿掉
 old = re.compile(r'\n?<style id="xc-ob-css">.*?<script id="xc-ob\d*">.*?</script>\n?', re.S)
 s, n_old = old.subn('\n', s)
 if n_old:
@@ -220,6 +221,6 @@ i = s.rfind('</body>')
 if i < 0:
     sys.exit('找不到 </body>，什么都没改')
 s = s[:i] + BLOCK + '\n' + s[i:]
-shutil.copy(P, str(P) + '.bak-1209d')
+shutil.copy(P, str(P) + '.bak-1209e')
 P.write_text(s, encoding='utf-8')
 print('index.html 改好了')
