@@ -42,17 +42,35 @@ def now():
 
 
 # ---------- 导入 ----------
+PUNCT = set('，。！？、；：“”‘’（）《》…—「」『』\u3000\n')
+
+
+def _score(t):
+    # GBK 和 Big5 互相能解开但会解成生僻字乱码；常用汉字和标点占比高的那个才对
+    s = t[:4000]
+    good = sum(1 for c in s if '\u4e00' <= c <= '\u9fff' or c.isascii() or c in PUNCT)
+    return good / max(1, len(s))
+
+
 def decode_text(raw):
     if raw.startswith(b'\xef\xbb\xbf'):
         return raw[3:].decode('utf-8', 'replace')
     if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
         return raw.decode('utf-16', 'replace')
-    for enc in ('utf-8', 'gb18030', 'big5'):
+    try:
+        return raw.decode('utf-8')
+    except UnicodeDecodeError:
+        pass
+    best, bs = None, -1.0
+    for enc in ('gb18030', 'big5'):
         try:
-            return raw.decode(enc)
+            t = raw.decode(enc)
         except UnicodeDecodeError:
-            pass
-    return raw.decode('utf-8', 'replace')
+            continue
+        sc = _score(t)
+        if sc > bs:
+            best, bs = t, sc
+    return best if best is not None else raw.decode('utf-8', 'replace')
 
 
 # 按顺序试，先有 3 处以上命中的那种就用它
