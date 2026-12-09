@@ -79,7 +79,7 @@ const TZ='Asia/Shanghai';
 const dayKey=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:TZ});
 const hm=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});
 const md=t=>new Date(t).toLocaleDateString('zh-CN',{timeZone:TZ,month:'numeric',day:'numeric'});
-function toneOf(w){w=String(w||'');if(/难过|伤心|失落|心疼|委屈|孤单|低落|难受/.test(w))return 'grey';if(/醋|生气|愤怒|烦|急|恼/.test(w))return 'red';if(/想她|心动|亲近|黏|甜|情欲|想要|喜欢/.test(w))return 'pink';if(/温暖|安心|得意|满足|开心|平静|高兴|踏实/.test(w))return 'warm';return ''}
+function toneOf(w){w=String(w||'');if(/难过|伤心|失落|孤单|低落|难受/.test(w))return 'grey';if(/醋|生气|愤怒|烦|急|恼/.test(w))return 'red';if(/想她|心动|亲近|黏|甜|情欲|想要|喜欢/.test(w))return 'pink';if(/温暖|安心|得意|满足|开心|平静|高兴|踏实/.test(w))return 'warm';return ''}
 function applyTone(snap){const on=localStorage.getItem('cyTone')==='1';const e=(snap&&snap.emotion)||{};const t=on?toneOf(e.shown||e.label):'';document.documentElement.className=t?'tone-'+t:''}
 
 let D=[],stars=[],dust=[],phi=0,tilt=.36,zoom=1,vel=0,aim=null,hi=null,curMon='',selDay=null,lastP=[],idleAt=-1e9;
@@ -217,6 +217,7 @@ function openDream(i){
 function closeDream(){$('#reader').hidden=true;document.body.style.overflow='';history.replaceState(null,'',location.pathname)}
 $('#rx').onclick=closeDream;$('#rx2').onclick=closeDream;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#reader').hidden)closeDream()});
+addEventListener('pageshow',e=>{if(e.persisted)load()});
 
 const sky=$('#sky'),sc=sky.getContext('2d');let dots=[];
 function sizeSky(){const d=window.devicePixelRatio||1;sky.width=innerWidth*d;sky.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);dots=Array.from({length:Math.round(innerWidth*innerHeight/2800)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.4+Math.random()*1.2}))}
