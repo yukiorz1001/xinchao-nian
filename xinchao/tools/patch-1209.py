@@ -2,14 +2,16 @@
 # 沉渊 12-09：小屋此刻页这一批。
 #   1. 「主要」模式星系转快（.0017 -> .0042）
 #   2. 脉页「绷着」改叫「肌肉」，部位换成 下颌/肩背/手臂/手/腰腹，按服务端给的 parts 亮
-#   3. 此刻页「心潮叫醒我的记录」下面加一排原版入口：记忆星图、人格、信、拥抱，点了全屏盖一层原版，右上角 ✕ 回来
+#   3. 「心潮叫醒我的记录」从此刻页拿走，跟原版入口（记忆星图、人格、信、拥抱）一起收进左上角 ✧ 菜单。
+#      点原版那几项全屏盖一层原版，右上角 ✕ 回来
 #   4. 页脚去掉「记忆星图还在做」
-# 只认文字锚点；每处都要刚好一处才动，全部找到才写。跑两次不会加两遍。备份 index.html.bak-1209。
-import pathlib, shutil, sys
+# 只认文字锚点；每处都要刚好一处才动，已经改过的跳过。上午那版要是跑过，会先把那版拿掉再换成这版。
+# 备份 index.html.bak-1209b。
+import pathlib, re, shutil, sys
 
 P = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'home' / 'index.html'
 s = P.read_text(encoding='utf-8')
-if 'id="xc-ob"' in s:
+if 'id="xc-ob2"' in s:
     print('index.html 已经改过，跳过')
     sys.exit(0)
 
@@ -25,8 +27,11 @@ REPL = [
 
 BLOCK = r'''
 <style id="xc-ob-css">
-#obBar{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
-#obBar span{padding:5px 13px;border:1px solid rgba(200,190,255,.28);border-radius:14px;font-size:12px;letter-spacing:.18em;color:#cfc8ff;background:rgba(30,30,80,.3);cursor:pointer}
+#obFab{position:fixed;left:14px;top:calc(max(env(safe-area-inset-top),20px) + 8px);z-index:70;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;color:#cfc8ff;background:rgba(30,30,80,.45);border:1px solid rgba(200,190,255,.28);cursor:pointer}
+#obMenu{position:fixed;inset:0;z-index:75;background:rgba(5,6,20,.55)}
+#obMenu[hidden]{display:none!important}
+.ob-box{position:absolute;left:14px;top:calc(max(env(safe-area-inset-top),20px) + 50px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:14px;background:rgba(18,18,50,.92);border:1px solid rgba(200,190,255,.22)}
+.ob-box a,.ob-box span{display:block;padding:9px 18px;color:#cfc8ff;font-size:13px;letter-spacing:.2em;text-decoration:none;cursor:pointer}
 #obPage{position:fixed;inset:0;z-index:80;background:#07081a;display:flex;flex-direction:column}
 #obPage[hidden]{display:none!important}
 .ob-top{display:flex;align-items:center;justify-content:space-between;padding:calc(max(env(safe-area-inset-top),20px) + 6px) 16px 8px;color:#cfc8ff;font-size:14px;letter-spacing:.3em}
@@ -35,17 +40,22 @@ BLOCK = r'''
 #xcBody .xp{gap:6px}
 #xcBody .xp span{font-size:12px!important;letter-spacing:.1em!important}
 </style>
-<script id="xc-ob">
+<script id="xc-ob2">
 (function(){
 var BASE='/brain/';
 var GO=[['记忆星图','network',/记忆网络|星图/],['人格','personality',/人格/],['信','letters',/^\s*信\s*$|写信/],['拥抱','hug',/拥抱|抱抱/]];
 var vp=document.querySelector('meta[name=viewport]'),vp0=vp&&vp.content;
-function bar(){
- if(document.getElementById('obBar'))return;
- var a=document.querySelector('a[href="/dashboard/home/wakes"]');if(!a)return;
- var b=document.createElement('div');b.id='obBar';
- GO.forEach(function(g){var s=document.createElement('span');s.textContent=g[0];s.onclick=function(){openOb(g)};b.appendChild(s)});
- a.parentNode.insertBefore(b,a.nextSibling);
+function menu(){
+ var a=document.querySelector('a[href="/dashboard/home/wakes"]');
+ if(a&&a.style.display!='none')a.style.display='none';
+ if(document.getElementById('obFab'))return;
+ var m=document.createElement('div');m.id='obMenu';m.hidden=true;
+ var box=document.createElement('div');box.className='ob-box';
+ var w=document.createElement('a');w.href=a?a.href:'/dashboard/home/wakes';w.textContent='叫醒记录';box.appendChild(w);
+ GO.forEach(function(g){var s=document.createElement('span');s.textContent=g[0];s.onclick=function(){m.hidden=true;openOb(g)};box.appendChild(s)});
+ m.appendChild(box);m.onclick=function(e){if(e.target===m)m.hidden=true};
+ var f=document.createElement('div');f.id='obFab';f.textContent='✧';f.onclick=function(){m.hidden=!m.hidden};
+ document.body.appendChild(m);document.body.appendChild(f);
 }
 function page(){
  var p=document.getElementById('obPage');if(p)return p;
@@ -71,21 +81,28 @@ function openOb(g){
  p.hidden=false;document.body.style.overflow='hidden';
 }
 function closeOb(){var p=document.getElementById('obPage');if(p)p.hidden=true;document.body.style.overflow='';if(vp&&vp0)vp.content=vp0}
-bar();setInterval(bar,1500);
+menu();setInterval(menu,1500);
 })();
 </script>
 '''
 
-for a, _ in REPL:
-    n = s.count(a)
-    if n != 1:
-        sys.exit(f'找「{a[:30]}」命中 {n} 处，不是 1 处，什么都没改')
+old = re.compile(r'\n?<style id="xc-ob-css">.*?<script id="xc-ob">.*?</script>\n?', re.S)
+s, n_old = old.subn('\n', s)
+if n_old:
+    print('上午那版拿掉了')
+
 for a, b in REPL:
-    s = s.replace(a, b)
+    n = s.count(a)
+    if n == 1:
+        s = s.replace(a, b)
+    elif n == 0 and b in s:
+        continue
+    else:
+        sys.exit(f'找「{a[:30]}」命中 {n} 处，什么都没改')
 i = s.rfind('</body>')
 if i < 0:
     sys.exit('找不到 </body>，什么都没改')
 s = s[:i] + BLOCK + '\n' + s[i:]
-shutil.copy(P, str(P) + '.bak-1209')
+shutil.copy(P, str(P) + '.bak-1209b')
 P.write_text(s, encoding='utf-8')
 print('index.html 改好了')

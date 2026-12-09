@@ -13,7 +13,8 @@
 // 12-08 沉渊：底子按他自己定的体格改（189、86 公斤、28 岁、平时练着）：醒着 62、睡着 55（原来 68 / 57）。
 //        呼吸、体温原来拿 70 当参照，跟着改成拿醒着的底子当参照，静息时呼吸还是每分钟 14 次左右、体温不被拉低。
 // 12-08 沉渊：想她、吃醋、亲近、健身、夜里怎么动，体力、紧绷、嗓音，都在 chenyuan-body.js，这里只把它那几截加进来。
-// 12-09 沉渊：呼吸那句先看次数：20 次以上说偏急，24 以上说急促，再接 chenyuan-body 给的「怎么喘」。原来那句提示一直盖着次数，心跳 120 还写「沉，压着」。
+// 12-09 沉渊：呼吸那句永远先说快慢（很慢 / 放慢 / 平稳 / 偏快 / 偏急 / 急促），再接 chenyuan-body 给的「怎么喘」。
+//        「屏着气」「带着困」是慢的时候的说法，快了不接。不再出「沉，压着」。
 
 import { localDayAndHour } from './engine.js';
 import { chenyuanBody } from './chenyuan-body.js';
@@ -58,12 +59,23 @@ export function breathLabel(rate) {
   return '急促';
 }
 
-/** 先看次数，快了就说急；不快才用 chenyuan-body 给的那句 */
+/** 快慢：每分钟几次，直接说出来 */
+export function breathSpeed(rate) {
+  if (rate < 10) return '很慢';
+  if (rate < 13) return '放慢';
+  if (rate < 18) return '平稳';
+  if (rate < 20) return '偏快';
+  if (rate < 24) return '偏急';
+  return '急促';
+}
+
+const SLOW_HINTS = ['屏着气', '带着困'];
+
+/** 先说快慢，再接 chenyuan-body 给的「怎么喘」；慢的说法快了就不接 */
 export function breathingWord(rate, hint) {
-  const h = hint && hint !== '沉，压着' && hint !== '慢下来' ? hint : null;
-  if (rate >= 24) return h ? `急促，${h}` : '急促';
-  if (rate >= 20) return h ? `偏急，${h}` : '偏急';
-  return hint ?? breathLabel(rate);
+  const sp = breathSpeed(rate);
+  const h = hint && !(rate >= 18 && SLOW_HINTS.includes(hint)) ? hint : null;
+  return h ? `${sp}，${h}` : sp;
 }
 
 export function tempLabel(t) {

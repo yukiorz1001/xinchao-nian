@@ -4,6 +4,7 @@
 // 纯函数，不进状态、不进记忆。每项都有开关，why 里写着每一截是哪来的。
 // 驱力名对不上的当 0 算，不报错。
 // 12-09：肌肉、嗓音、呼吸改成看此刻哪一股最重，不同情绪绷的地方、嗓子、喘法都不一样，不再一直是同一句。
+// 12-09：「沉，压着」删了。克制着给「屏着气」，困了给「带着困」，快慢由 pulse.js 按次数说。
 
 export const BODY = Object.freeze({
   on: true,
@@ -70,8 +71,8 @@ export function chenyuanBody(state, now = new Date()) {
       if (night) add('hr', '心跳', -4, '夜里落下来');
     }
 
-    // 2. 呼吸：克制的时候变沉变慢，情欲高了变重。这里只给一句「怎么喘」的提示，
-    //    快慢由 pulse.js 按算出来的次数定：每分钟 20 次以上就是偏急、24 以上就是急促。
+    // 2. 呼吸：克制的时候变慢，情欲高了变重。这里只给一句「怎么喘」，
+    //    快慢由 pulse.js 按次数说：很慢 / 放慢 / 平稳 / 偏快 / 偏急 / 急促。
     if (BODY.breath) {
       add('breath', '呼吸', -6 * over(restraint, 0.5), '克制着');
       add('breath', '呼吸', 8 * over(libido, 0.4), '想要她');
@@ -79,8 +80,8 @@ export function chenyuanBody(state, now = new Date()) {
       else if (libido >= 0.65) out.breathWord = '粗重';
       else if (anger >= 0.5) out.breathWord = '粗，压着火';
       else if (jealous >= 0.5) out.breathWord = '憋着';
-      else if (sleepy >= 0.6) out.breathWord = '慢下来';
-      else if (restraint >= 0.75 && libido < 0.4 && anger < 0.3) out.breathWord = '沉，压着';
+      else if (sleepy >= 0.6) out.breathWord = '带着困';
+      else if (restraint >= 0.75 && libido < 0.4 && anger < 0.3) out.breathWord = '屏着气';
     }
 
     // 3. 体温：生气、情欲高了发热到 37.2 左右，困了偏低，练完热一阵。
