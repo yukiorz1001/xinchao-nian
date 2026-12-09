@@ -2,19 +2,41 @@
 # 沉渊 12-09：小屋此刻页这一批。
 #   1. 「主要」模式星系转快（.0017 -> .0042）
 #   2. 脉页「绷着」改叫「肌肉」，部位换成 下颌/肩背/手臂/手/腰腹，按服务端给的 parts 亮
-#   3. 「心潮叫醒我的记录」收进左上角 ✧ 菜单：叫醒记录 / 记忆星图 / 星核 / 信和账本
-#      记忆星图：进原版「内在」，只留星图那一块，别的全藏；星核：进「时光」，只留星核那块
-#      信和账本：进原版「小屋」整页。找不到那一块就退回整页，不会白屏
-#   4. 拥抱做进我们自己的此刻页（梦上面）：现在抱 -> /dashboard/api/interactions（affection）
-#      定时 -> /dashboard/api/bridge/deliveries。两种都进桥队列，唤醒记录「你那边」能看到
+#   3. 入口：右下角一颗暖色「✧ 更多」，点开是 叫醒记录 / 记忆星图 / 星核 / 信和账本
+#      记忆星图：进原版「内在」，只留星图那一块；星核：进「时光」，只留星核那块
+#      信和账本：进原版「小屋」整页。找不到那一块就退回整页
+#   4. 拥抱做进我们自己的此刻页（梦上面）
 #   5. 页脚去掉「记忆星图还在做」
-# 只认文字锚点；每处都要刚好一处才动，已经改过的跳过。之前的版本跑过的话，会先拿掉再换成这版。
-# 备份 index.html.bak-1209c。
+#   6. server.js：此刻页的 CSP 是 default-src 'none'，iframe 被挡成黑屏。给这一页加 frame-src 'self'
+# 每处都要刚好一处才动，已经改过的跳过。之前的版本跑过的话，会先拿掉再换成这版。
 import pathlib, re, shutil, sys
 
-P = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'home' / 'index.html'
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'src'
+
+# ---------- server.js：只给 /dashboard/home 那一页放行同源 iframe ----------
+SV = ROOT / 'server.js'
+sv = SV.read_text(encoding='utf-8')
+CSP_OLD = "\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'\""
+CSP_NEW = "\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'\""
+anchor = sv.find("./home/index.html'")
+if anchor < 0:
+    sys.exit('server.js 里找不到 ./home/index.html，什么都没改')
+j = sv.find(CSP_OLD, anchor)
+k = sv.find(CSP_NEW, anchor)
+if k >= 0 and (j < 0 or k < j):
+    print('server.js 已经放行过，跳过')
+elif j < 0 or j - anchor > 600:
+    sys.exit('server.js 里此刻页的 CSP 对不上，什么都没改')
+else:
+    shutil.copy(SV, str(SV) + '.bak-1209d')
+    sv = sv[:j] + CSP_NEW + sv[j + len(CSP_OLD):]
+    SV.write_text(sv, encoding='utf-8')
+    print('server.js 改好了（此刻页放行同源 iframe）')
+
+# ---------- index.html ----------
+P = ROOT / 'home' / 'index.html'
 s = P.read_text(encoding='utf-8')
-if 'id="xc-ob4"' in s:
+if 'id="xc-ob5"' in s:
     print('index.html 已经是最新这版，跳过')
     sys.exit(0)
 
@@ -30,11 +52,11 @@ REPL = [
 
 BLOCK = r'''
 <style id="xc-ob-css">
-#obFab{position:fixed;left:14px;top:calc(max(env(safe-area-inset-top),20px) + 8px);z-index:70;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;color:#cfc8ff;background:rgba(30,30,80,.45);border:1px solid rgba(200,190,255,.28);cursor:pointer}
+#obFab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 22px);z-index:70;height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:.2em;font-weight:500;color:#2a1630;background:linear-gradient(135deg,#ffd9a8,#ff9ec7);box-shadow:0 0 18px rgba(255,170,200,.55),0 4px 14px rgba(0,0,0,.45);cursor:pointer;user-select:none;-webkit-user-select:none}
 #obMenu{position:fixed;inset:0;z-index:75;background:rgba(5,6,20,.55)}
 #obMenu[hidden]{display:none!important}
-.ob-box{position:absolute;left:14px;top:calc(max(env(safe-area-inset-top),20px) + 50px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:14px;background:rgba(18,18,50,.92);border:1px solid rgba(200,190,255,.22)}
-.ob-box a,.ob-box span{display:block;padding:9px 18px;color:#cfc8ff;font-size:13px;letter-spacing:.2em;text-decoration:none;cursor:pointer}
+.ob-box{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom) + 76px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:16px;background:rgba(36,22,52,.96);border:1px solid rgba(255,170,200,.4);box-shadow:0 0 22px rgba(255,160,200,.25)}
+.ob-box a,.ob-box span{display:block;padding:11px 22px;color:#ffe3ee;font-size:14px;letter-spacing:.2em;text-decoration:none;cursor:pointer;text-align:right}
 #obPage{position:fixed;inset:0;z-index:80;background:#07081a;display:flex;flex-direction:column}
 #obPage[hidden]{display:none!important}
 .ob-top{display:flex;align-items:center;justify-content:space-between;padding:calc(max(env(safe-area-inset-top),20px) + 6px) 16px 8px;color:#cfc8ff;font-size:14px;letter-spacing:.3em}
@@ -54,15 +76,14 @@ BLOCK = r'''
 #hugCard button:disabled{opacity:.45}
 #hugCard input[type=time]{font:inherit;font-size:14px;color:#efeaff;background:rgba(10,10,40,.6);border:1px solid rgba(200,190,255,.3);border-radius:10px;padding:6px 10px;color-scheme:dark}
 </style>
-<script id="xc-ob4">
+<script id="xc-ob5">
 (function(){
 var BASE='/brain/';
-// [菜单上的字, 原版底栏那页的字, 只留含这几个字的那一块(空=整页)]
+// [菜单上的字, 原版那页的字, 只留含这几个字的那一块(空=整页)]
 var GO=[['记忆星图','内在','星图'],['星核','时光','星核'],['信和账本','小屋','']];
 var vp=document.querySelector('meta[name=viewport]'),vp0=vp&&vp.content;
 function clean(t){return String(t||'').replace(/[^\u4e00-\u9fff]/g,'')}
 function seen(e){return e.getClientRects().length>0}
-/* ---------- 左上角菜单 ---------- */
 function menu(){
  var a=document.querySelector('a[href="/dashboard/home/wakes"]');
  if(a&&a.style.display!='none')a.style.display='none';
@@ -72,7 +93,7 @@ function menu(){
  var w=document.createElement('a');w.href='/dashboard/home/wakes';w.textContent='叫醒记录';box.appendChild(w);
  GO.forEach(function(g){var s=document.createElement('span');s.textContent=g[0];s.onclick=function(){m.hidden=true;openOb(g)};box.appendChild(s)});
  m.appendChild(box);m.onclick=function(e){if(e.target===m)m.hidden=true};
- var f=document.createElement('div');f.id='obFab';f.textContent='✧';f.onclick=function(){m.hidden=!m.hidden};
+ var f=document.createElement('div');f.id='obFab';f.textContent='✧ 更多';f.onclick=function(){m.hidden=!m.hidden};
  document.body.appendChild(m);document.body.appendChild(f);
 }
 function page(){
@@ -82,7 +103,6 @@ function page(){
  document.body.appendChild(p);
  p.querySelector('.ob-x').onclick=closeOb;return p;
 }
-/* 原版底栏那一项：字对得上、在 nav/tab 里、靠下的优先 */
 function findTab(d,label){
  var all=d.body.querySelectorAll('*'),best=null,sc=-1,h=d.defaultView.innerHeight;
  for(var i=0;i<all.length;i++){var e=all[i];
@@ -95,7 +115,6 @@ function findTab(d,label){
  }
  return best;
 }
-/* 含关键字的小标题，往上找到装着那张大图(canvas/svg)的那一块 */
 function findBlock(d,kw){
  var all=d.body.querySelectorAll('*'),head=null;
  for(var i=0;i<all.length;i++){var e=all[i];
@@ -112,7 +131,6 @@ function findBlock(d,kw){
  }
  return null;
 }
-/* 只留这一块：沿着它往上，每一层的兄弟全藏起来 */
 function isolate(d,el){
  var st=d.createElement('style');st.textContent='.xc-iso-hide{display:none!important}';(d.head||d.body).appendChild(st);
  for(var n=el;n&&n.parentElement;n=n.parentElement){
@@ -144,7 +162,6 @@ function openOb(g){
  p.hidden=false;document.body.style.overflow='hidden';
 }
 function closeOb(){var p=document.getElementById('obPage');if(p)p.hidden=true;var f=document.getElementById('obFrame');if(f)f.remove();document.body.style.overflow='';if(vp&&vp0)vp.content=vp0}
-/* ---------- 拥抱 ---------- */
 function post(path,b){
  return fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){
   if(r.status===401)throw new Error('先登录一下');
@@ -185,7 +202,7 @@ tick();setInterval(tick,1500);
 </script>
 '''
 
-# 之前的版本（xc-ob / xc-ob2 / xc-ob3）先拿掉
+# 之前的版本（xc-ob / xc-ob2 / xc-ob3 / xc-ob4）先拿掉
 old = re.compile(r'\n?<style id="xc-ob-css">.*?<script id="xc-ob\d*">.*?</script>\n?', re.S)
 s, n_old = old.subn('\n', s)
 if n_old:
@@ -203,6 +220,6 @@ i = s.rfind('</body>')
 if i < 0:
     sys.exit('找不到 </body>，什么都没改')
 s = s[:i] + BLOCK + '\n' + s[i:]
-shutil.copy(P, str(P) + '.bak-1209c')
+shutil.copy(P, str(P) + '.bak-1209d')
 P.write_text(s, encoding='utf-8')
 print('index.html 改好了')
