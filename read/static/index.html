@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f2f2f7">
+<title>共读</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wall"></div><div id="dim"></div>
+<main id="app"></main>
+<div id="scrim"></div>
+<section id="sheet" class="glass" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></section>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+<input type="file" id="bookFile" accept=".txt,.md,.markdown,.epub,.docx,.html,.htm,text/plain" hidden>
+<input type="file" id="wallFile" accept="image/*" hidden>
+<script src="app.js"></script>
+</body>
+</html>
