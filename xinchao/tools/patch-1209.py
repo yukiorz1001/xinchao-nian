@@ -4,8 +4,8 @@
 #   2. 脉页「绷着」改叫「肌肉」，部位换成 下颌/肩背/手臂/手/腰腹，按服务端给的 parts 亮
 #   3. 入口：右下角一颗暖色「✧ 更多」，点开是 叫醒记录 / 记忆星图 / 星核 / 信和账本
 #      按钮层级压在所有弹层和子页（色调/欲望弹层 z5、脉页 z50、情绪详情 z60）下面，进子页就被盖住
-#      记忆星图：进原版「内在」，只留星图那一块；星核：进「时光」，只留星核那块
-#      信和账本：进原版「小屋」整页。找不到那一块就退回整页
+#      记忆星图：进原版「内在」，认原版的 #network-view；没显示就先点「星图」小页，再只留它
+#      星核：进「时光」，只留星核那块；信和账本：进原版「小屋」整页。找不到那一块就退回整页
 #   4. 拥抱做进我们自己的此刻页（梦上面）
 #   5. 页脚去掉「记忆星图还在做」
 #   6. server.js：此刻页的 CSP 是 default-src 'none'，iframe 被挡成黑屏。给这一页加 frame-src 'self'
@@ -37,7 +37,7 @@ else:
 # ---------- index.html ----------
 P = ROOT / 'home' / 'index.html'
 s = P.read_text(encoding='utf-8')
-if 'id="xc-ob6"' in s:
+if 'id="xc-ob7"' in s:
     print('index.html 已经是最新这版，跳过')
     sys.exit(0)
 
@@ -77,14 +77,14 @@ BLOCK = r'''
 #hugCard button:disabled{opacity:.45}
 #hugCard input[type=time]{font:inherit;font-size:14px;color:#efeaff;background:rgba(10,10,40,.6);border:1px solid rgba(200,190,255,.3);border-radius:10px;padding:6px 10px;color-scheme:dark}
 </style>
-<script id="xc-ob6">
+<script id="xc-ob7">
 (function(){
 var BASE='/brain/';
-// [菜单上的字, 原版那页的字, 只留含这几个字的那一块(空=整页)]
-var GO=[['记忆星图','内在','星图'],['星核','时光','星核'],['信和账本','小屋','']];
+// [菜单上的字, 原版那页的字, 只留含这几个字的那一块(空=整页), 原版那一块的 id(可空)]
+var GO=[['记忆星图','内在','星图','network-view'],['星核','时光','星核',''],['信和账本','小屋','','']];
 var vp=document.querySelector('meta[name=viewport]'),vp0=vp&&vp.content;
 function clean(t){return String(t||'').replace(/[^\u4e00-\u9fff]/g,'')}
-function seen(e){return e.getClientRects().length>0}
+function seen(e){return !!e&&e.getClientRects().length>0}
 function menu(){
  var a=document.querySelector('a[href="/dashboard/home/wakes"]');
  if(a&&a.style.display!='none')a.style.display='none';
@@ -104,17 +104,24 @@ function page(){
  document.body.appendChild(p);
  p.querySelector('.ob-x').onclick=closeOb;return p;
 }
+function clickable(e){return /^(BUTTON|A)$/.test(e.tagName)||e.getAttribute('role')==='tab'||e.hasAttribute('data-tab')||e.hasAttribute('data-page')||e.hasAttribute('data-view')||!!e.onclick}
 function findTab(d,label){
  var all=d.body.querySelectorAll('*'),best=null,sc=-1,h=d.defaultView.innerHeight;
  for(var i=0;i<all.length;i++){var e=all[i];
   if(clean(e.textContent)!==label||!seen(e))continue;
   var s=0;
-  if(/^(BUTTON|A)$/.test(e.tagName)||e.getAttribute('role')==='tab'||e.hasAttribute('data-tab')||e.hasAttribute('data-page')||e.onclick)s+=2;
+  if(clickable(e))s+=2;
   if(e.closest&&e.closest('nav,footer,[class*=nav],[class*=tab],[class*=Nav],[class*=Tab]'))s+=2;
   if(e.getBoundingClientRect().top>h*.6)s+=1;
   if(s>sc){best=e;sc=s}
  }
  return best;
+}
+/* 「内在」里面的小页按钮：字短、含关键字、能点 */
+function findSub(d,kw){
+ var all=d.body.querySelectorAll('button,a,[role=tab],[data-tab],[data-view],[onclick]');
+ for(var i=0;i<all.length;i++){var e=all[i],t=clean(e.textContent);if(t.length&&t.length<=6&&t.indexOf(kw)>=0&&seen(e))return e}
+ return null;
 }
 function findBlock(d,kw){
  var all=d.body.querySelectorAll('*'),head=null;
@@ -139,16 +146,24 @@ function isolate(d,el){
   for(var k=0;k<p.children.length;k++){var c=p.children[k];if(c!==n&&c.tagName!=='SCRIPT'&&c.tagName!=='STYLE')c.classList.add('xc-iso-hide')}
   if(p===d.body)break;
  }
- try{d.defaultView.scrollTo(0,0)}catch(_){}
+ try{d.defaultView.scrollTo(0,0);d.defaultView.dispatchEvent(new d.defaultView.Event('resize'))}catch(_){}
 }
 function run(f,g){
- var cv=document.getElementById('obCover'),n=0,stage=0,tm;
+ var cv=document.getElementById('obCover'),n=0,stage=0,sub=0,tm;
  function done(){clearInterval(tm);cv.hidden=true}
  tm=setInterval(function(){
   n++;var d=null;try{d=f.contentDocument}catch(_){}
   if(!d||!d.body){if(n>40)done();return}
   if(stage===0){var hit=findTab(d,g[1]);if(hit){hit.click();stage=g[2]?1:2}else if(n>40)done();return}
-  if(stage===1){var b=findBlock(d,g[2]);if(b){isolate(d,b);done()}else if(n>60)done();return}
+  if(stage===1){
+   var id=g[3]&&d.getElementById(g[3]);
+   if(id){
+    if(seen(id)){isolate(d,id);done();return}
+    if(!sub){var t=findSub(d,g[2]);if(t){t.click();sub=1;return}}
+    if(n<30)return;
+   }
+   var b=findBlock(d,g[2]);if(b){isolate(d,b);done()}else if(n>60)done();return;
+  }
   done();
  },300);
 }
@@ -203,7 +218,7 @@ tick();setInterval(tick,1500);
 </script>
 '''
 
-# 之前的版本（xc-ob / xc-ob2 … xc-ob5）先拿掉
+# 之前的版本（xc-ob / xc-ob2 … xc-ob6）先拿掉
 old = re.compile(r'\n?<style id="xc-ob-css">.*?<script id="xc-ob\d*">.*?</script>\n?', re.S)
 s, n_old = old.subn('\n', s)
 if n_old:
@@ -221,6 +236,6 @@ i = s.rfind('</body>')
 if i < 0:
     sys.exit('找不到 </body>，什么都没改')
 s = s[:i] + BLOCK + '\n' + s[i:]
-shutil.copy(P, str(P) + '.bak-1209e')
+shutil.copy(P, str(P) + '.bak-1209f')
 P.write_text(s, encoding='utf-8')
 print('index.html 改好了')
