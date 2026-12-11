@@ -106,11 +106,13 @@ function projectedDreams(state, includePrivateText, limit = 12) {
       hasResidue: Boolean(compact(dream?.residue)),
       hasSummary: Boolean(summary),
       hasAwareness: Boolean(compact(dream?.awareness)),
-      priv: Boolean(dream?.priv),
+      // 沉渊 12-11：梦都给她看。写梦的小模型打的 priv 标记不再拦正文，原标记留在 markedPriv 里备查。
+      priv: false,
+      markedPriv: Boolean(dream?.priv),
       lucidity,
       // 3.3：醒来心情公开（只是两个数），意象随正文挂私密门
       mood: dream?.mood && Number.isFinite(Number(dream.mood.valence)) ? { valence: Number(clamp(dream.mood.valence).toFixed(3)), arousal: Number(clamp(dream.mood.arousal).toFixed(3)) } : null,
-      ...(includePrivateText && !dream?.priv ? {
+      ...(includePrivateText ? {
         image: compact(dream?.image, 24) || null,
         dream: compact(dream?.dream, 4000) || null,
         summary,
