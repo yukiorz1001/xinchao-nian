@@ -1045,6 +1045,7 @@ async function classifyExchange(event, source = 'api') {
     while (recentClassified.length > 3) recentClassified.shift();
     event.interactionType = tag.type;
     if (tag.dutyAssigned) event.dutyAssigned = true;
+    if (tag.alsoType && tag.alsoType !== tag.type) event.alsoType = tag.alsoType;   // 12-24：副类型五折
     if (tag.sub) event.sub = tag.sub;
     if (tag.strength && (tag.type === 'affection' || tag.type === 'intimacy')) event.strength = tag.strength;
     if (tag.type === 'empathy') { event.closeness = tag.closeness; if (tag.who) event.who = tag.who; }

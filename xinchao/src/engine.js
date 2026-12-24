@@ -207,6 +207,7 @@ const INTERACTION_EFFECTS = Object.freeze({
 // 09-28 互动名额：按滚动窗口算（每 4 小时最多 8 次），不再按自然日——白天聊得多，晚上也还有名额。
 // 吵架 / 失落 / 和好是非自然增长的情绪事件，发生了就得算，不占名额；涨幅上限也放宽到 0.3（其余仍是 0.12）。
 const UNCAPPED_INTERACTIONS = new Set(['conflict', 'loss', 'reconciliation', 'slighted', 'empathy', 'helped']);
+const ALSO_TYPES = new Set(["companionship", "affection", "intimacy", "sharing", "discovery", "task_progress", "reflection"]);   // 12-24：副类型只收不用把关的
 
 // ── 09-28 驱力第 2 步：一场架怎么起、怎么哄、怎么和好（她拍板的数）──
 // 同一场架里吵架涨幅逐次递减（×0.7）；光靠事件，生气最多 0.85、难过最多 0.75。
@@ -423,7 +424,7 @@ function applyInteractionOutcome(state, type, now, options = {}) {
     if (key === 'duty' && type === 'task_progress' && !countsAsDone(options.proof)) continue;   // 12-24：野心做完才松，自己报进度不松
     if (!DRIVE_KEYS.includes(key)) continue;
     const current = Number(state.drives[key] ?? 0);
-    const r = clamp(Number(relief) * repeatMul * clingReliefMul(state, type, key, now), 0, type === 'reconciliation' ? 0.7 : RELIEF_MAX);   // 09-28 和好单独放开（她定 65%）；09-30 正黏着时想她的缓解打折
+    const r = clamp(Number(relief) * repeatMul * Number(options.alsoMul ?? 1) * clingReliefMul(state, type, key, now), 0, type === 'reconciliation' ? 0.7 : RELIEF_MAX);   // 09-28 和好单独放开（她定 65%）；09-30 正黏着时想她的缓解打折
     const dim = DIMENSIONS[key];
     const floor = Number.isFinite(dim?.decayHalfLifeHours) ? 0 : RELIEF_FLOOR_RATIO * Number(dim?.ceil ?? SATURATE_CEIL);
     const next = current > floor ? floor + (current - floor) * (1 - r) : current;
@@ -448,7 +449,7 @@ function applyInteractionOutcome(state, type, now, options = {}) {
     if (!DRIVE_KEYS.includes(key)) continue;
     const current = Number(state.drives[key] ?? 0);
     const insecureMul = key === 'grieve' && isInsecure(state) ? 1.3 : 1;   // 10-03：安全感低的时候难过更容易涨
-    const add = clamp(Number(increase), 0, uncapped ? 0.3 : 0.12) * stepMul * insecureMul;
+    const add = clamp(Number(increase), 0, uncapped ? 0.3 : 0.12) * stepMul * insecureMul * Number(options.alsoMul ?? 1);
     const cap = uncapped && NEG_EVENT_CAP[key] !== undefined ? NEG_EVENT_CAP[key] : 1;
     state.drives[key] = Number(clamp(Math.max(current, Math.min(cap, current + add))).toFixed(4));
     if (key === "weary") state.drives.weary = Number(Math.min(state.drives.weary, Math.max(current, Number(DIMENSIONS.weary?.max ?? 0.7))).toFixed(4));   // 12-24：倦怠不超过 max
@@ -983,6 +984,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   const herOk = herRecovered(event.herWords ?? event.her_words ?? '') ? relieveHerGrieve(state, now, { ratio: HER_RELIEF.recovered }) : null;
   if (herOk?.affected?.length) interaction.herRecovered = herOk.drop;
   if (event.dutyAssigned === true || event.duty_assigned === true) { const cap = Number(DIMENSIONS.duty?.max ?? 0.6); const cur = Number(state.drives.duty ?? 0); if (cur < cap) state.drives.duty = Number(Math.min(cap, cur + 0.15).toFixed(4)); }   // 12-24：她派活，野心加 0.15，不超过 max
+  if (type && eventId && event.alsoType && event.alsoType !== type && ALSO_TYPES.has(event.alsoType)) { const also = applyInteractionOutcome(state, event.alsoType, now, { ...options, alsoMul: 0.5, herWords: event.herWords ?? event.her_words, proof: event.proof }); interaction.also = { type: event.alsoType, applied: also.applied }; }   // 12-24：一轮里带的第二种互动按五折算
   // 情绪层：互动事件打一次脉冲（和驱力效果同一道日限门），会话 tone 把情绪往落点拉一小段。
   if (interaction.applied && INTERACTION_EMOTION[type]) applyEmotionImpulse(state, INTERACTION_EMOTION[type], type, now, event.sub ?? '');
   if (interaction.applied) lightEmotion(state, type, { sub: event.sub, closeness: event.closeness, strength: event.strength, proof: event.proof }, now);   // 10-02 情绪线：心动/害羞/得意/骄傲
