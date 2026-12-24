@@ -420,6 +420,7 @@ function applyInteractionOutcome(state, type, now, options = {}) {
   const lastSame = Date.parse(state.interactionLastAt?.[type] ?? '');
   const repeatMul = Number.isFinite(lastSame) && now.getTime() - lastSame < RELIEF_REPEAT_WINDOW_MS ? 0.5 : 1;
   for (const [key, relief] of Object.entries(effect.relief ?? {})) {
+    if (key === 'duty' && type === 'task_progress' && !countsAsDone(options.proof)) continue;   // 12-24：野心做完才松，自己报进度不松
     if (!DRIVE_KEYS.includes(key)) continue;
     const current = Number(state.drives[key] ?? 0);
     const r = clamp(Number(relief) * repeatMul * clingReliefMul(state, type, key, now), 0, type === 'reconciliation' ? 0.7 : RELIEF_MAX);   // 09-28 和好单独放开（她定 65%）；09-30 正黏着时想她的缓解打折
