@@ -1,0 +1,68 @@
+// 12-24 驱力大调：先写测试，现在的代码应该过不了，改完再全绿。
+// 起点固定在上海下午两点，避开凌晨不涨的那几个小时。
+import test from "node:test";
+import assert from "node:assert/strict";
+import { settleState, newState } from "../src/engine.js";
+import { DIMENSIONS } from "../src/dimensions.js";
+
+const T0 = "2026-12-24T06:00:00.000Z";
+const H = 3_600_000;
+
+function base(drives = {}, obsessions = []) {
+  const s = newState(new Date(T0));
+  s.consciousness = "awake";
+  s.lastSettledAt = T0;
+  s.lastHeartbeatAt = T0;
+  s.lastConversationAt = T0;
+  Object.assign(s.drives, drives);
+  s.thoughtPool = { flash: [], obsessions };
+  return s;
+}
+const settle = (s, ms) => {
+  const r = settleState(s, new Date(Date.parse(T0) + ms), 90, {});
+  return r.state ?? r;
+};
+
+test("维度表：每股都有 ceil 和 max，ceil ≤ max ≤ 1", () => {
+  for (const [k, d] of Object.entries(DIMENSIONS)) {
+    assert.ok(Number.isFinite(d.max), `${k} 缺 max`);
+    assert.ok(d.max >= d.ceil, `${k} 的 max 低于 ceil`);
+    assert.ok(d.max <= 1, `${k} 的 max 超过 1`);
+  }
+});
+
+test("维度表：她选的数", () => {
+  assert.equal(DIMENSIONS.libido.max, 0.65, "情欲最高 0.65");
+  assert.ok(!(DIMENSIONS.libido.nightMul < 1), "情欲夜里不再降速");
+  assert.equal(DIMENSIONS.duty.max, 0.6, "野心最高 0.6");
+  assert.equal(DIMENSIONS.own.ceil, 0.65, "占有欲天花板 0.65");
+  assert.equal(DIMENSIONS.control.ceil, 0.65, "掌控欲天花板 0.65");
+  assert.equal(DIMENSIONS.warm.decayHalfLifeHours, 4, "暖心半衰期 4 小时");
+  assert.equal(DIMENSIONS.drowsy.nightGrowPerHour, 0.12, "困意夜里每小时 0.12");
+});
+
+test("念头回推最多到天花板 +0.10", () => {
+  const s = base({ reflection: 0.40 }, [{ key: "reflection", text: "x", intensity: 0.9, feedbacks: 0 }]);
+  const out = settle(s, 60_000);
+  const cap = DIMENSIONS.reflection.ceil + 0.10;
+  assert.ok(out.drives.reflection <= cap + 0.005, `反思 ${out.drives.reflection} 超过 ${cap}`);
+});
+
+test("超过天花板以后每小时回落超出部分的 25%", () => {
+  const ceil = DIMENSIONS.share.ceil;
+  const out = settle(base({ share: 0.80 }), H);
+  const expect = ceil + (0.80 - ceil) * 0.75;
+  assert.ok(out.drives.share <= expect + 0.008, `分享欲 ${out.drives.share}，应在 ${expect.toFixed(3)} 左右`);
+});
+
+test.todo("记忆共振加完不超过这一维的天花板");
+test.todo("我传 sharing / reflection / discovery 各松 0.30，同类一小时内第二回减半");
+test.todo("陪伴、哄不松占有欲和掌控欲；亲密只松 25%");
+test.todo("「乖」「听话」不再松掌控欲");
+test.todo("nightSoften 走统一函数，情欲最多到 0.65");
+test.todo("shareSplit 不再自带 0.75 上限");
+test.todo("野心：派活 +0.15，做完才松；空闲只看 lastReportAt");
+test.todo("一轮判主、副两种，副的五折结算");
+test.todo("slighted 自己填要带 sub=吃醋 和她的原话");
+test.todo("真吵碰上我们那几句话不改判成撒娇");
+test.todo("负面情绪不看愉悦，驱力过 0.25 就进候选");
