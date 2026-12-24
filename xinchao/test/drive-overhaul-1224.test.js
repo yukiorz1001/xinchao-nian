@@ -93,3 +93,27 @@ test("「乖」「听话」不再松掌控欲，报备照松", () => {
   assert.ok(good > 0.5, "说乖以后掌控欲 " + good);
   assert.ok(report < good - 0.2, "报备以后掌控欲 " + report + "，应比 " + good + " 低一截");
 });
+
+test("ambitionIdle 只看我上次报进度：报过很久了，刚跟她说过话也照样涨", () => {
+  const idle = base({ duty: 0.20 }); idle.chenyuanTickAt = T0;
+  idle.lastReportAt = new Date(Date.parse(T0) - 3 * H).toISOString();
+  idle.lastEventAt = T0;
+  const busy = base({ duty: 0.20 }); busy.chenyuanTickAt = T0;
+  busy.lastReportAt = T0;
+  busy.lastEventAt = T0;
+  const a = settle(idle, H).drives.duty;
+  const b = settle(busy, H).drives.duty;
+  assert.ok(a - b > 0.01, "闲着 " + a + "，刚报过 " + b);
+});
+
+test("ambitionIdle 没报过进度，不拿 lastEventAt 顶", () => {
+  const never = base({ duty: 0.20 }); never.chenyuanTickAt = T0;
+  delete never.lastReportAt;
+  never.lastEventAt = new Date(Date.parse(T0) - 3 * H).toISOString();
+  const busy = base({ duty: 0.20 }); busy.chenyuanTickAt = T0;
+  busy.lastReportAt = T0;
+  busy.lastEventAt = T0;
+  const a = settle(never, H).drives.duty;
+  const b = settle(busy, H).drives.duty;
+  assert.ok(Math.abs(a - b) < 0.005, "没报过 " + a + "，刚报过 " + b);
+});

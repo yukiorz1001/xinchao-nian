@@ -284,7 +284,7 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
     // 野心
     {
       const r = RULES.ambitionIdle;
-      const lastDone = Date.parse(state.lastReportAt ?? state.lastEventAt ?? '');
+      const lastDone = Date.parse(state.lastReportAt ?? '');
       if (r.on && hasDrive(state, r.key) && Number.isFinite(lastDone) && (nowMs - lastDone) / 60_000 >= r.idleMinutes) {
         const cur = drive(state, r.key);
         if (cur < r.cap && setDrive(state, r.key, Math.min(r.cap, cur + r.perHour * hours), '闲久了', now)) changed.push(r.key);
