@@ -980,6 +980,7 @@ export function applyConversationEvent(input, event = {}, now = new Date(), opti
   // 10-20：她明确说缓过来了（好多了、舒服多了…），为她心疼的那份难过直接降六成；不看分类、不占互动名额
   const herOk = herRecovered(event.herWords ?? event.her_words ?? '') ? relieveHerGrieve(state, now, { ratio: HER_RELIEF.recovered }) : null;
   if (herOk?.affected?.length) interaction.herRecovered = herOk.drop;
+  if (event.dutyAssigned === true || event.duty_assigned === true) { const cap = Number(DIMENSIONS.duty?.max ?? 0.6); const cur = Number(state.drives.duty ?? 0); if (cur < cap) state.drives.duty = Number(Math.min(cap, cur + 0.15).toFixed(4)); }   // 12-24：她派活，野心加 0.15，不超过 max
   // 情绪层：互动事件打一次脉冲（和驱力效果同一道日限门），会话 tone 把情绪往落点拉一小段。
   if (interaction.applied && INTERACTION_EMOTION[type]) applyEmotionImpulse(state, INTERACTION_EMOTION[type], type, now, event.sub ?? '');
   if (interaction.applied) lightEmotion(state, type, { sub: event.sub, closeness: event.closeness, strength: event.strength, proof: event.proof }, now);   // 10-02 情绪线：心动/害羞/得意/骄傲
