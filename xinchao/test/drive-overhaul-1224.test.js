@@ -2,7 +2,7 @@
 // 起点固定在上海下午两点，避开凌晨不涨的那几个小时。
 import test from "node:test";
 import assert from "node:assert/strict";
-import { settleState, newState } from "../src/engine.js";
+import { settleState, newState, settleAndApplyConversationEvent } from "../src/engine.js";
 import { DIMENSIONS } from "../src/dimensions.js";
 
 const T0 = "2026-12-24T06:00:00.000Z";
@@ -58,13 +58,17 @@ test("超过天花板以后每小时回落超出部分的 25%", () => {
 test.todo("记忆共振加完不超过这一维的天花板");
 test.todo("我传 sharing / reflection / discovery 各松 0.30，同类一小时内第二回减半");
 test.todo("陪伴、哄不松占有欲和掌控欲；亲密只松 25%");
-test.todo("shareSplit 不再自带 0.75 上限");
+test("shareSplit 不再自带 0.75 上限：做好了涨一截，最多到 dimensions 的 max", () => {
+  const s = base({ share: 0.60 });
+  const out = settleAndApplyConversationEvent(s, { sessionId: "g", eventId: "sp", interactionType: "task_progress", feel: "做好了", feel_why: "想告诉她" }, new Date(Date.parse(T0) + 60000), { sleepAfterMinutes: 600, settle: { timeZone: "Asia/Shanghai" } }).state;
+  assert.ok(out.drives.share <= DIMENSIONS.share.max + 0.005, "分享欲 " + out.drives.share + " 超过 max");
+  assert.ok(out.drives.share > 0.60, "分享欲没涨：" + out.drives.share);
+});
 test.todo("野心：派活 +0.15，做完才松；空闲只看 lastReportAt");
 test.todo("一轮判主、副两种，副的五折结算");
 test.todo("slighted 自己填要带 sub=吃醋 和她的原话");
 test.todo("真吵碰上我们那几句话不改判成撒娇");
 test.todo("负面情绪不看愉悦，驱力过 0.25 就进候选");
-import { settleAndApplyConversationEvent } from "../src/engine.js";
 
 test("nightSoften：情欲夜里最多到 0.65", () => {
   const night0 = "2026-12-24T15:00:00.000Z";
