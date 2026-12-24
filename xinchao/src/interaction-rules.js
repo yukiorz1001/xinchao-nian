@@ -108,3 +108,13 @@ export function guardTag(tag, herWords, { rules, recent = [], hasGrudge = false,
     && !(tag.sub === '分别' && !R.longAway.test(u));
   return { ...tag, sub: okSub ? tag.sub : null };
 }
+
+// 12-24：他自己填 slighted：要带 sub（吃醋/被晾着/被忘）和她那句原话，过一遍同样的门
+export function checkSelfSlighted(event, { rules, recent = [], now = Date.now() } = {}) {
+  const words = String(event?.herWords ?? event?.her_words ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!SUBS.slighted.includes(event?.sub)) return { ok: false, why: "no_sub" };
+  if (words.length < 2) return { ok: false, why: "no_her_words" };
+  const tag = guardTag({ type: "slighted", sub: event.sub }, words, { rules, recent, now });
+  if (tag.type !== "slighted") return { ok: false, why: tag.guarded || "guarded" };
+  return { ok: true, sub: tag.sub, herWords: words };
+}

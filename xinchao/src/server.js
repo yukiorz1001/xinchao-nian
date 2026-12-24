@@ -27,7 +27,7 @@ import { buildConnectionManifest, buildDashboardSnapshot } from './dashboard-pro
 import { BRIDGE_SERVER_PROTOCOL, BRIDGE_STREAM_PROTOCOL, BridgeQueue, bridgeDeliveryFromDashboard } from './bridge-queue.js';
 import { CabinStore } from './cabin-store.js';
 import { createRelevanceShadow, noteRecentTurn } from './relevance-shadow.js';
-import { guardTag, loadInteractionRules, splitExchange } from './interaction-rules.js';
+import { checkSelfSlighted, guardTag, loadInteractionRules, splitExchange } from './interaction-rules.js';
 import { createAttentionWatch } from './attention-watch.js';
 import { dirname as pathDirname, join as pathJoin } from 'node:path';
 import { boardEnabled, postBoardMessage, readBoardMessages } from './board-client.js';
@@ -1556,8 +1556,11 @@ const server = createServer(async (request, response) => {
         event: async (event) => {
           // 硬门：他自己在窗口里直接填的类型，只认"自己动一下就能落"的四种；关系类要有她的话（exchange）为证
           const declared = String(event.interactionType ?? event.interaction_type ?? '').trim().toLowerCase();
+          let selfSlight = declared === "slighted" ? checkSelfSlighted(event, { rules: interactionRules(), recent: [...recentClassified] }) : null;   // 12-24：自己填吃醋，带 sub 和她原话过门就认
+          if (selfSlight?.ok && config.emotionLabelBasis && await slightedExempt()) selfSlight = { ok: false, why: "exempt" };
+          if (selfSlight?.ok) { event.sub = selfSlight.sub; event.herWords = selfSlight.herWords; }
           let gated = null;
-          if (config.interaction.mcpSelfReportGate && declared && !SELF_REPORT_TYPES.has(declared) && !String(event.exchange ?? '').trim()) {
+          if (config.interaction.mcpSelfReportGate && declared && !SELF_REPORT_TYPES.has(declared) && !selfSlight?.ok && !String(event.exchange ?? '').trim()) {
             gated = declared;
             event.interactionType = ''; delete event.interaction_type;
           }
