@@ -70,7 +70,7 @@ const DRIVE_PULL = Object.freeze({
   letdown: { valence: -0.20, arousal: -0.05 },
   ache: { valence: -0.15, arousal: +0.05 },
   drowsy: { valence: 0, arousal: -0.30 },
-  warm: { valence: +0.25, arousal: +0.05 },
+  warm: { valence: +0.15, arousal: +0.05 },   // 12-24：暖心拉愉悦最多 0.15
   proud: { valence: +0.20, arousal: +0.10 },
   smug: { valence: +0.15, arousal: +0.10 },
 });
@@ -295,7 +295,7 @@ function causeCandidates(state, now = new Date()) {
   const age = e.lit ? (now.getTime() - Date.parse(e.lit.at)) / 60_000 : Infinity;
   const lit = e.lit && age >= 0 && age < (e.lit.minutes ?? LIT_MINUTES[e.lit.word] ?? 0) && v >= 0.5 ? e.lit.word : null;
   if (lit && age < 30) add(lit, 4, 1);
-  if (v <= 0.58) {
+  {   // 12-24：负面情绪不看愉悦高不高
     for (const key of ['anger', 'grieve', 'favored']) {
       const s0 = x(key);
       if (s0 < 0.25) continue;
