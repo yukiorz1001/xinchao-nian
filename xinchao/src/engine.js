@@ -444,12 +444,14 @@ function applyInteractionOutcome(state, type, now, options = {}) {
   if (type === 'slighted' && options.weight !== undefined && Number.isFinite(Number(options.weight))) stepMul = clamp(Number(options.weight), 0.3, 1);
   for (const [key, increase] of Object.entries(effect.increase ?? {})) {
     if (key === 'smug' && type === 'task_progress' && !countsAsDone(options.proof)) continue;   // 12-24：得意要凭据，自己报做好了不涨
+    if (key === "weary" && type === "task_progress" && repeatMul === 1) continue;   // 12-24：倦怠只在连着做事时涨，一小时内第一件不涨
     if (!DRIVE_KEYS.includes(key)) continue;
     const current = Number(state.drives[key] ?? 0);
     const insecureMul = key === 'grieve' && isInsecure(state) ? 1.3 : 1;   // 10-03：安全感低的时候难过更容易涨
     const add = clamp(Number(increase), 0, uncapped ? 0.3 : 0.12) * stepMul * insecureMul;
     const cap = uncapped && NEG_EVENT_CAP[key] !== undefined ? NEG_EVENT_CAP[key] : 1;
     state.drives[key] = Number(clamp(Math.max(current, Math.min(cap, current + add))).toFixed(4));
+    if (key === "weary") state.drives.weary = Number(Math.min(state.drives.weary, Math.max(current, Number(DIMENSIONS.weary?.max ?? 0.7))).toFixed(4));   // 12-24：倦怠不超过 max
     affected.add(key);
     recordSub(state, key, options.sub, Number(state.drives[key]) - current, now);   // 09-30 第 4 步：细项（没有就只记大类）
     if (Number(state.drives[key]) > current) noteDriveCause(state, key, { kind: 'interaction', type, sub: options.sub ?? '' }, now);
