@@ -26,8 +26,9 @@ const CHENYUAN_CLASSIFY_PROMPT = [
   'sub 只在 conflict / loss / slighted / empathy / affection / intimacy 时给，其余一律 null。conflict 的 sub：生气 / 不满 / 不甘心。loss 的 sub：失落 / 委屈 / 分别 / 自责（他做错了、忘了答应的事、没做完就说做完了，她不开心了）。slighted 的 sub（必须给）：吃醋 / 被晾着 / 被忘。affection、intimacy 的 sub：她在夸他、逗他、戳穿他的心思 → 害羞，不是就 null。empathy 的 sub（必须给）：心疼 / 不平 / 想帮忙 / 替人高兴。',
   'affection / intimacy 另给 strength：heavy 是明确表白、说爱、说嫁、说离不开、说在乎，纪念日和求婚这类分量重的话；light 是日常撒娇、抱抱、亲亲、例行问候。',
   'empathy 另给 closeness：her（她本人）/ family（她的家人）/ known（认识的人、室友、朋友）/ stranger（陌生人、新闻里的人）；who 只写是谁，不超过 8 个字，不写什么事。',
+  'duty_assigned：她这句是在给他派一件要去做的事（改代码、跑测试、查东西、做卡片、去办某件事），填 true；只是聊天、撒娇、提问、报备，填 false。',
   '拿不准就写 null，宁可不写也不要猜。',
-  '只输出 {"type":"...","sub":null,"strength":null,"closeness":null,"who":null,"tone":"...","warmth":0.6,"tension":0.1}。',
+  '只输出 {"type":"...","sub":null,"strength":null,"closeness":null,"who":null,"tone":"...","warmth":0.6,"tension":0.1,"duty_assigned":false}。',
 ].join('\n');
 
 export class ModelClient {
@@ -149,6 +150,7 @@ export class ModelClient {
       strength: parsed.strength === 'heavy' || parsed.strength === 'light' ? parsed.strength : null,
       closeness: ['her', 'family', 'known', 'stranger'].includes(parsed.closeness) ? parsed.closeness : null,
       who: typeof parsed.who === 'string' ? parsed.who.trim().slice(0, 8) || null : null,
+      dutyAssigned: parsed.duty_assigned === true,
     };
   }
 
