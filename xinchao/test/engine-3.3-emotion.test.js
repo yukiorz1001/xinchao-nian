@@ -96,8 +96,10 @@ test('grief and anger drives lower the resting valence without any growth term',
 
 test('labels cover the quadrants', () => {
   assert.equal(emotionLabel(0.8, 0.7), '雀跃');
-  assert.equal(emotionLabel(0.8, 0.2), '安心');
-  assert.equal(emotionLabel(0.2, 0.7), '烦躁');
+  assert.equal(emotionLabel(0.8, 0.2), '满足');
+  assert.equal(emotionLabel(0.7, 0.2), '安心');
+  assert.equal(emotionLabel(0.2, 0.7), '慌');
+  assert.equal(emotionLabel(0.35, 0.55), '烦躁');
   assert.equal(emotionLabel(0.2, 0.2), '低落');
   assert.equal(emotionLabel(0.5, 0.7), '紧绷');
   assert.equal(emotionLabel(0.5, 0.1), '倦');
