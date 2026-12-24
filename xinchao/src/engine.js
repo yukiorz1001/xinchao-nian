@@ -1231,25 +1231,26 @@ export function applyMemoryResonance(input, domains = [], now = new Date(), opti
   }
 
   const applied = {};
+  const touched = new Set();   // 12-24：碰到的维，含已在天花板上没再推的；数不推，来由照记
   for (const [key, aff] of Object.entries(affinity)) {
     if (aff < RESONANCE_MIN_AFFINITY) continue;
     const delta = Math.min(nudge * aff, perCallCap);
     const before = Number(state.drives[key]);
     const rceil = Number(DIMENSIONS[key]?.ceil ?? 0.8);
-    if (before >= rceil) continue;
+    if (before >= rceil) { touched.add(key); continue; }
     const after = Number(clamp(Math.min(rceil, before + delta)).toFixed(4));
     if (after !== before) {
       state.drives[key] = after;
-      applied[key] = Number((after - before).toFixed(4));
+      applied[key] = Number((after - before).toFixed(4)); touched.add(key);
     }
   }
 
   const changed = Object.keys(applied).length > 0;
-  if (changed) state.revision += 1;
+  if (changed || touched.size) state.revision += 1;
   // 这股是被哪段记忆勾起来的（原文一两句 + 日期）
   const mem = options.memory;
-  if (changed && mem?.text) for (const key of Object.keys(applied)) noteDriveCause(state, key, { kind: 'memory', text: String(mem.text).slice(0, 90), date: mem.date ?? '', id: mem.id ?? '' }, now);
-  return { state, applied, changed, reasonCode: changed ? 'resonated' : 'no_affinity' };
+  if (touched.size && mem?.text) for (const key of touched) noteDriveCause(state, key, { kind: 'memory', text: String(mem.text).slice(0, 90), date: mem.date ?? '', id: mem.id ?? '' }, now);
+  return { state, applied, changed: changed || touched.size > 0, reasonCode: changed ? 'resonated' : 'no_affinity' };
 }
 
 export function activeSessionOverlay(input, sessionId, now = new Date()) {
