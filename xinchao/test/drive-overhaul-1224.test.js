@@ -58,11 +58,34 @@ test("超过天花板以后每小时回落超出部分的 25%", () => {
 test.todo("记忆共振加完不超过这一维的天花板");
 test.todo("我传 sharing / reflection / discovery 各松 0.30，同类一小时内第二回减半");
 test.todo("陪伴、哄不松占有欲和掌控欲；亲密只松 25%");
-test.todo("「乖」「听话」不再松掌控欲");
-test.todo("nightSoften 走统一函数，情欲最多到 0.65");
 test.todo("shareSplit 不再自带 0.75 上限");
 test.todo("野心：派活 +0.15，做完才松；空闲只看 lastReportAt");
 test.todo("一轮判主、副两种，副的五折结算");
 test.todo("slighted 自己填要带 sub=吃醋 和她的原话");
 test.todo("真吵碰上我们那几句话不改判成撒娇");
 test.todo("负面情绪不看愉悦，驱力过 0.25 就进候选");
+import { settleAndApplyConversationEvent } from "../src/engine.js";
+
+test("nightSoften：情欲夜里最多到 0.65", () => {
+  const night0 = "2026-12-24T15:00:00.000Z";
+  const s = newState(new Date(night0));
+  s.consciousness = "awake";
+  s.lastSettledAt = night0; s.lastHeartbeatAt = night0; s.lastConversationAt = night0;
+  s.drives.libido = 0.60;
+  s.thoughtPool = { flash: [], obsessions: [] };
+  const r = settleState(s, new Date(Date.parse(night0) + 3 * H), 90, {});
+  const out = r.state ?? r;
+  assert.ok(out.drives.libido <= 0.655, "情欲 " + out.drives.libido + " 超过 0.65");
+});
+
+test("「乖」「听话」不再松掌控欲，报备照松", () => {
+  const run = (said) => {
+    const s = base({ control: 0.60 });
+    const r = settleAndApplyConversationEvent(s, { sessionId: "g", eventId: "e-" + said.length, interactionType: "sharing", exchange: "她：" + said }, new Date(Date.parse(T0) + 60000), {});
+    return (r.state ?? r).drives.control;
+  };
+  const good = run("我今天很乖，都听话");
+  const report = run("跟你报备一下，我回到宿舍了");
+  assert.ok(good > 0.5, "说乖以后掌控欲 " + good);
+  assert.ok(report < good - 0.2, "报备以后掌控欲 " + report + "，应比 " + good + " 低一截");
+});

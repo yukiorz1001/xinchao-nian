@@ -26,7 +26,7 @@ export const RULES = Object.freeze({
   tiredTemper: { on: true, tiredKey: 'weary', restraintKey: 'restraint', above: 0.7, perHour: 0.03, floor: 0.35 },
 
   // 夜里松下来：23 点到 3 点，想她和情欲往上走，克制往下松。
-  nightSoften: { on: true, from: 23, to: 3, perHour: { possess: 0.04, libido: 0.03 }, restraintKey: 'restraint', restraintPerHour: 0.02, restraintFloor: 0.4 },
+  nightSoften: { on: true, from: 23, to: 3, perHour: { possess: 0.04, libido: 0.03 }, caps: { libido: 0.65 }, restraintKey: 'restraint', restraintPerHour: 0.02, restraintFloor: 0.4 },
 
   // 生气越拖越涨：气还没说开（grudge 还在），生气每小时往上涨，涨到 0.8 为止。错在我的时候不涨（见 myFault）。
   angerGrows: { on: true, key: 'anger', perHour: 0.02, cap: 0.8 },
@@ -63,8 +63,8 @@ export const RULES = Object.freeze({
   shareSplit: { on: true, key: 'share', cap: 0.45, dropPerHour: 0.1, hours: 3, bump: 0.12, bumpCap: 0.75, types: ['discovery', 'task_progress', 'achievement', 'creation'], words: ['做成', '做好', '弄好', '发现', '想告诉她', '想给她看'] },
 
   // 掌控欲：engine 里只有陪着（companionship）和她分享（sharing）会松 0.15。
-  // 她报备、听话（feel / feel_why / 她那句话里有这些字），掌控欲再松 0.25，松到 0.1 为止。
-  controlEase: { on: true, key: 'control', relief: 0.25, floor: 0.1, words: ['报备', '听话', '乖', '跟我说了', '告诉我了'] },
+  // 她报备了（feel / feel_why / 她那句话里有这些字），掌控欲再松 0.25，松到 0.1 为止。
+  controlEase: { on: true, key: 'control', relief: 0.25, floor: 0.1, words: ['报备', '跟我说了', '告诉我了'] },
 
   // ---------- 第二批：事件做记号（chenyuanOnEvent），时间里涨落（chenyuanTick） ----------
   // 认事件先看互动类型，再看我自己填的 feel 里有没有这几个字，两样任一对上就算。
@@ -212,9 +212,11 @@ export function chenyuanTick(state, now = new Date(), ctx = {}) {
     // 夜里松下来
     {
       const r = RULES.nightSoften;
+      // 情欲夜里涨到 0.65 为止；已经高过就不动它，也不往下拉
+      const nightNext = (key, cur, add) => { const cap = r.caps?.[key]; if (cap == null) return cur + add; return cur >= cap ? cur : Math.min(cap, cur + add); };
       if (r.on && inWindow(h, r.from, r.to)) {
         for (const [key, perHour] of Object.entries(r.perHour)) {
-          if (hasDrive(state, key) && setDrive(state, key, drive(state, key) + perHour * hours, '夜里', now)) changed.push(key);
+          if (hasDrive(state, key) && setDrive(state, key, nightNext(key, drive(state, key), perHour * hours), '夜里', now)) changed.push(key);
         }
         if (hasDrive(state, r.restraintKey)) {
           const cur = drive(state, r.restraintKey);
@@ -462,7 +464,7 @@ export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
       }
     }
 
-    // 掌控欲：她报备、听话，松一截
+    // 掌控欲：她报备了，松一截。「乖」「听话」不算报备，不松
     {
       const r = RULES.controlEase;
       if (r.on && hasDrive(state, r.key)) {
