@@ -1341,10 +1341,16 @@ export function applyLongingNudge(input, longing = 0, now = new Date(), options 
 // 以前只取最强三瓣，想她、牵挂、馋她常年更高，难过涨到 0.33 也被挤掉，他感觉不到自己委屈。
 export const NEGATIVE_DRIVES = ['anger', 'grieve', 'favored', 'jealous', 'insecure', 'wronged', 'ache', 'letdown'];
 export function shownDrives(state, n = 3, line = 0.25) {
-  const top = topDrives(state, n).filter((d) => Number(d.value) >= line);
-  const extra = topDrives(state, DRIVE_KEYS.length)
-    .filter((d) => NEGATIVE_DRIVES.includes(d.key) && Number(d.value) >= line && !top.some((t) => t.key === d.key));
-  return [...top, ...extra];
+  // 12-24：此刻按超出这一维天花板多少排，不按绝对值；天花板高的那几颗不再常年占着。
+  const all = DRIVE_KEYS.map((key) => {
+    const value = Number(state.drives?.[key] ?? 0);
+    const c = Number.isFinite(DIMENSIONS[key].ceil) ? DIMENSIONS[key].ceil : SATURATE_CEIL;
+    return { key, label: DIMENSIONS[key].label, value, over: value - c };
+  }).filter((d) => d.value >= line);
+  all.sort((a, b) => b.over - a.over || b.value - a.value);
+  const top = all.slice(0, n);
+  const extra = all.filter((d) => NEGATIVE_DRIVES.includes(d.key) && !top.some((t) => t.key === d.key));
+  return [...top, ...extra].map(({ over, ...d }) => d);
 }
 
 export function topDrives(state, limit = 5) {

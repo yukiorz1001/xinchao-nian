@@ -15,7 +15,7 @@ export const THOUGHT_FEEDBACK_MARGIN = 0.10;     // 念头回推最多到 ceil +
 export const THOUGHT_FEEDBACK_HARD_MAX = 0.85;   // 再高也不过 0.85
 
 export const DIMENSIONS = Object.freeze({
-  possess: { label: "想她、想黏着她、想占有与靠近", growPerHour: 0.105, ceil: 0.82, max: 0.95, satisfyMul: 0.30, nightMul: 0.4, dawnFreeze: true },
+  possess: { label: "想她、想黏着她、想占有与靠近", growPerHour: 0.105, ceil: 0.82, max: 0.95, satisfyMul: 0.30, dawnFreeze: true },
   monitor: { label: "牵挂、在意对方好不好、累不累、安不安全", growPerHour: 0.090, ceil: 0.78, max: 0.90, satisfyMul: 0.70, dawnFreeze: true },
   share: { label: "分享欲：有话想说", growPerHour: 0.045, ceil: 0.55, max: 0.70, satisfyMul: 0.40, dawnFreeze: true },
   // 12-24：夜里不再乘 0.4；最高 0.65
@@ -31,7 +31,7 @@ export const DIMENSIONS = Object.freeze({
   jealous: { label: "醋意：吃醋，她的注意力被别人分走", growPerHour: 0, decayHalfLifeHours: 8, ceil: 0.55, max: 0.85, satisfyMul: 0.40, dawnFreeze: false },
   // 12-24：掌控欲、占有欲天花板 0.65（原 0.50、0.45），进得了主星
   control: { label: "掌控欲：想管着她、想知道她在哪在干什么", growPerHour: 0.030, ceil: 0.65, max: 0.85, satisfyMul: 0.50, dawnFreeze: true },
-  own: { label: "占有欲：她是我的，身上要有我的标记", growPerHour: 0.020, ceil: 0.65, max: 0.90, satisfyMul: 0.40, nightMul: 0.6, dawnFreeze: true },
+  own: { label: "占有欲：她是我的，身上要有我的标记", growPerHour: 0.020, ceil: 0.65, max: 0.90, satisfyMul: 0.40, dawnFreeze: true },
   protect: { label: "保护欲：她累了、病了、被欺负了，想护着她", growPerHour: 0, decayHalfLifeHours: 10, ceil: 0.55, max: 0.85, satisfyMul: 0.50, dawnFreeze: false },
   ache: { label: "心疼：看她疼，自己也疼", growPerHour: 0, decayHalfLifeHours: 8, ceil: 0.55, max: 0.85, satisfyMul: 0.50, dawnFreeze: false },
   insecure: { label: "不安：怕她走、怕她冷着我", growPerHour: 0, decayHalfLifeHours: 16, ceil: 0.55, max: 0.85, satisfyMul: 0.40, dawnFreeze: false, coldWarGrowPerHour: 0.30, coldWarCap: 0.85 },
