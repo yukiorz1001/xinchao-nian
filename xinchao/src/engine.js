@@ -1,3 +1,4 @@
+import { thoughtCap } from "./drive-bounds.js";
 import { applySelfThought } from './self-thought.js'; // 沉渊 thought
 // 【引擎】驱力的核心计算：每 15 分钟结算一次涨落、互动事件怎么推驱力、饱和与去饱和、冲突记仇、浮现。
 // 代码地图见 src/README.md。
@@ -832,8 +833,9 @@ export function settleState(input, now = new Date(), sleepAfterMinutes = 90, opt
     if (DRIVE_KEYS.includes(key)) {
       const before = Number(state.drives[key]);
       // 3.3.6：念头回推只把驱力顶到 THOUGHT_FEEDBACK_CAP 为止，已经够高就不推——念头本身已经够强，不需要再顶到天花板
-      if (before >= THOUGHT_FEEDBACK_CAP) continue;
-      state.drives[key] = Number(clamp(Math.min(THOUGHT_FEEDBACK_CAP, before + amount)).toFixed(4));
+      const tcap = thoughtCap(key);
+      if (before >= tcap) continue;
+      state.drives[key] = Number(clamp(Math.min(tcap, before + amount)).toFixed(4));
       if (state.drives[key] !== before) changed = true;
     }
   }
@@ -1233,7 +1235,9 @@ export function applyMemoryResonance(input, domains = [], now = new Date(), opti
     if (aff < RESONANCE_MIN_AFFINITY) continue;
     const delta = Math.min(nudge * aff, perCallCap);
     const before = Number(state.drives[key]);
-    const after = Number(clamp(before + delta).toFixed(4));
+    const rceil = Number(DIMENSIONS[key]?.ceil ?? 0.8);
+    if (before >= rceil) continue;
+    const after = Number(clamp(Math.min(rceil, before + delta)).toFixed(4));
     if (after !== before) {
       state.drives[key] = after;
       applied[key] = Number((after - before).toFixed(4));
