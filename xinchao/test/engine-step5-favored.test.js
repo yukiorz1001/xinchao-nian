@@ -1,3 +1,4 @@
+import { boundsOf } from '../src/drive-bounds.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -44,7 +45,7 @@ test('being answered / chosen satisfies it: affection takes a big bite, plain re
 test('left alone it only fades slowly (12h half-life as a fallback), capped by event', () => {
   let s = base();
   for (let i = 0; i < 6; i++) s = ev(s, `c${i}`, 'slighted', 1 + i, { sub: '被忘' });
-  assert.ok(s.drives.favored <= 0.75 + 1e-9);
+  assert.ok(s.drives.favored <= boundsOf('favored').max + 1e-9);   // 12-24：上限跟 dimensions.js 的 max
   const v = s.drives.favored;
   s = settleState(s, at(6 + 12 * 60), 12 * 60).state;
   assert.ok(Math.abs(s.drives.favored - v / 2) < 0.03, `${s.drives.favored} vs ${v / 2}`);

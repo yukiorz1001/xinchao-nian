@@ -1,4 +1,4 @@
-import { thoughtCap, OVER_CEIL_RELAX_PER_HOUR } from "./drive-bounds.js";
+import { thoughtCap, OVER_CEIL_RELAX_PER_HOUR, boundsOf } from "./drive-bounds.js";
 import { applySelfThought } from './self-thought.js'; // 沉渊 thought
 // 【引擎】驱力的核心计算：每 15 分钟结算一次涨落、互动事件怎么推驱力、饱和与去饱和、冲突记仇、浮现。
 // 代码地图见 src/README.md。
@@ -67,7 +67,7 @@ const NEGLECT_RULES = {
   insecure: (h) => (h >= 2 ? { rate: 0.30, from: 2 } : h >= 1 ? { rate: 0.10, from: 1 } : null),
   jealous: (h) => (h >= 2 ? { rate: 0.15, from: 2 } : null),
 };
-const NEGLECT_CAP = { needed: 0.70, wronged: 0.85, insecure: 0.85, jealous: 0.60 };
+const NEGLECT_CAP = Object.fromEntries(Object.entries({ needed: 0.70, wronged: 0.85, insecure: 0.85, jealous: 0.60 }).map(([k, v]) => [k, Math.min(v, boundsOf(k).max)]));   // 12-24：你不在时留自己的数，但不超过 max
 const WARM_TYPES = ['affection', 'intimacy', 'companionship', 'reconciliation'];
 function localMinuteOfDay(now, timeZone) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
@@ -214,7 +214,7 @@ const UNCAPPED_INTERACTIONS = new Set(['conflict', 'loss', 'reconciliation', 'sl
 // 哄：还在气时她亲昵一下，生气 10% → 15% → 20% → 25%（封顶）地软，但光靠哄最低只到 0.25（静线），原因留着。
 // 没和好时，每回落一点生气，其中三成转成难过（气慢慢变委屈）。
 export const CONFLICT_STEP = 0.7;
-export const NEG_EVENT_CAP = { anger: 0.85, grieve: 0.75, favored: 0.75, jealous: 0.80, insecure: 0.85, wronged: 0.80, ache: 0.75, protect: 0.80, own: 0.80 };
+export const NEG_EVENT_CAP = Object.fromEntries(['anger', 'grieve', 'favored', 'jealous', 'insecure', 'wronged', 'ache', 'protect', 'own'].map((k) => [k, boundsOf(k).max]));   // 12-24：同上，不再自己写数
 export const SOOTHE = { first: 0.10, step: 0.05, max: 0.25, floor: 0.25 };
 export const ANGER_TO_GRIEVE = 0.3;
 export const GRUDGE_FADE = { soothedHours: 3, maxHours: 8 };
