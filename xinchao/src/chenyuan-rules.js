@@ -10,6 +10,7 @@
 
 import { routineTick } from './chenyuan-routine.js';
 import { whereInfo } from './chenyuan-tools.js';
+import { driveMax } from './dimensions.js';
 
 export const RULES = Object.freeze({
   // 她在的时候，不安、委屈跟着落：按离她上一句过了几分钟算，两小时落一半。
@@ -60,7 +61,7 @@ export const RULES = Object.freeze({
   // 好奇和分享欲：engine 里好奇本来只被 discovery / intrigued 推、被 sharing 松，这里不动。
   // 分享欲自己攒的那部分：三小时里没有做成、发现想告诉她的事，每小时最多往下回 0.1，回到 0.45 为止。
   // 做成了、发现了（事件类型对上，或者我填的 feel / feel_why 里有这些字），分享欲当场涨 0.12（最多 0.75），三小时里不设顶。
-  shareSplit: { on: true, key: 'share', cap: 0.45, dropPerHour: 0.1, hours: 3, bump: 0.12, bumpCap: 0.75, types: ['discovery', 'task_progress', 'achievement', 'creation'], words: ['做成', '做好', '弄好', '发现', '想告诉她', '想给她看'] },
+  shareSplit: { on: true, key: 'share', cap: 0.45, dropPerHour: 0.1, hours: 3, bump: 0.12, types: ['discovery', 'task_progress', 'achievement', 'creation'], words: ['做成', '做好', '弄好', '发现', '想告诉她', '想给她看'] },
 
   // 掌控欲：engine 里只有陪着（companionship）和她分享（sharing）会松 0.15。
   // 她报备了（feel / feel_why / 她那句话里有这些字），掌控欲再松 0.25，松到 0.1 为止。
@@ -458,7 +459,7 @@ export function chenyuanOnEvent(state, event, now = new Date(), ctx = {}) {
         if (r.types.includes(eventType(event)) || r.words.some((w) => mine.includes(w))) {
           state.chenyuanShareAt = now.toISOString();
           const cur = drive(state, r.key);
-          if (cur < r.bumpCap) setDrive(state, r.key, Math.min(r.bumpCap, cur + r.bump), '做成了想告诉她', now);
+          if (cur < driveMax(r.key)) setDrive(state, r.key, Math.min(driveMax(r.key), cur + r.bump), '做成了想告诉她', now);
           marks.push('share');
         }
       }
