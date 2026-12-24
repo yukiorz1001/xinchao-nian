@@ -78,3 +78,11 @@ test('10-03 inertia: a small drift waits 10 min before the base word changes; a 
   assert.equal(shown(h, 10), '心动');                                        // 但至少挂 15 分钟
   assert.notEqual(shown(h, 20), '心动');
 });
+
+test("12-24 得意要凭据：task_progress 不带 proof 得意驱力不涨，带了照涨", () => {
+  const before = Number(base().drives.smug ?? 0);
+  const none = ev(base(), "np", "task_progress", 1);
+  assert.ok(Number(none.drives.smug ?? 0) <= before + 1e-9);
+  const ok = ev(base(), "ok", "task_progress", 1, { proof: "her_ok" });
+  assert.ok(Number(ok.drives.smug) > before);
+});
