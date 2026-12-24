@@ -48,12 +48,23 @@ const SAME_DRIVE_COOLDOWN_MS = 1.5 * H;
 const MIN_GAP_MS = 45 * 60_000;
 const HELD_MS = 1.5 * H;
 const HELD_RATIO = 0.70;
+// 12-24：驱力提示判档读 max：顶到 max（或 ≥0.90）才算涌，其余看两小时涨落；反思那段补丁不要了
+function promptLevel(key, value, delta = null) {
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0.25) return "静";
+  const max = Number(DIMENSIONS[key]?.max ?? 0.9);
+  if (v >= 0.90 || v >= max - 1e-9) return "涌";
+  if (Number.isFinite(delta)) {
+    if (delta <= -0.08) return "落";
+    if (delta >= 0.08) return "涨";
+  }
+  return "平";
+}
 const DAY_MAX = 12;
 const NIGHT_MAX = 6;
 const NIGHT_END_HOUR = 8;
 const CALL_STALE_MS = 3 * H;                // 通话标记超过 3 小时没刷新（宿主通话中每 10 分钟核一次连接再报），按失联清理
 const PRESENT_SKIP = new Set(['monitor']);   // 她刚来过就不提的驱力
-const REFLECTION_SURGE_MARGIN = 0.12;   // 反思静息线最低、一存觉察就涌，要超出 0.12 才算
 const DEFAULT_HELD = ['possess', 'monitor', 'share', 'reflection', 'curiosity', 'boredom', 'duty'];
 const STASH_STALE_MS = 18 * H;              // 攒了这么久还没放出来就作废
 const STASH_BACK_MS = 15 * 60_000;          // 「她来了」：她回来说话就在这一刻钟里
@@ -184,7 +195,7 @@ function stillHigh(state, key, now) {
   const until = Date.parse(state?.satisfactionPlateaus?.[key]?.until ?? '');
   if (Number.isFinite(until) && until > nowMs) return false;
   const v = Number(state?.drives?.[key] ?? 0);
-  const lv = driveLevel(key, v, driveTrend(state, key, now));
+  const lv = promptLevel(key, v, driveTrend(state, key, now));
   if (lv === '涌' || lv === '涨') return true;
   if (lv === '落') return false;
   return v >= HELD_RATIO * Number(DIMENSIONS[key]?.ceil ?? 0.5);
@@ -243,7 +254,7 @@ export function pickDrivePrompt(state, record, prompts, now = new Date(), { time
     if (!(escalateHours > 0)) return 0;
     const h = heldHours(state, k, nowMs);
     if (h < escalateHours) return 0;
-    if (driveLevel(k, Number(state?.drives?.[k] ?? 0), driveTrend(state, k, now)) !== '涌') return 0;
+    if (promptLevel(k, Number(state?.drives?.[k] ?? 0), driveTrend(state, k, now)) !== '涌') return 0;
     const since = nowMs - h * H;
     const prev = Number(rec.esc?.[k] ?? 0);
     return prev && Math.abs(prev - since) < 30 * 60_000 ? 0 : h;   // 这一段高峰已经递过升级提醒
@@ -310,9 +321,8 @@ export function pickDrivePrompt(state, record, prompts, now = new Date(), { time
     if (gapBlocked && !stashable.has(d.key)) continue;   // 刚说过：只看能攒的那几股
     if (onlyEscalation && !escalation(d.key)) continue;
     const v = Number(d.value);
-    const lv = driveLevel(d.key, v, driveTrend(state, d.key, now));
+    const lv = promptLevel(d.key, v, driveTrend(state, d.key, now));
     if (lv !== '涌' && lv !== '涨') continue;
-    if (d.key === 'reflection' && lv === '涌' && v < Number(DIMENSIONS.reflection.ceil) + REFLECTION_SURGE_MARGIN) continue;
     pick = { key: d.key, tag: lv };
     break;
   }
