@@ -1,4 +1,4 @@
-import { thoughtCap } from "./drive-bounds.js";
+import { thoughtCap, OVER_CEIL_RELAX_PER_HOUR } from "./drive-bounds.js";
 import { applySelfThought } from './self-thought.js'; // 沉渊 thought
 // 【引擎】驱力的核心计算：每 15 分钟结算一次涨落、互动事件怎么推驱力、饱和与去饱和、冲突记仇、浮现。
 // 代码地图见 src/README.md。
@@ -18,7 +18,7 @@ import { INTERACTION_EMOTION, applyEmotionImpulse, blendEmotionTowardTone, emoti
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 // 驱力被顶到自己的静息天花板之上后，每小时松弛回来的比例（越大回落越快）。
-const CEIL_RELAX_PER_HOUR = 0.10;
+const CEIL_RELAX_PER_HOUR = OVER_CEIL_RELAX_PER_HOUR;   // 12-24：超顶每小时回落超出部分的 25%（原 10%），数在 drive-bounds.js
 const THOUGHT_FEEDBACK_CAP = 0.85;   // 3.3.6：念头回推的驱力上限
 const RELIEF_MAX = 0.60;             // 3.3.7：一次互动最多松掉六成（以前 0.35，拉不动天花板）
 const RELIEF_PLATEAU_FROM = 0.15;
