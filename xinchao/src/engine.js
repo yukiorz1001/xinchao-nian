@@ -442,6 +442,7 @@ function applyInteractionOutcome(state, type, now, options = {}) {
   // 10-01 第 5 步：被冷落可以带轻重（0.3–1），比如分不清是在消遣还是在替他忙的那类，算但不重
   if (type === 'slighted' && options.weight !== undefined && Number.isFinite(Number(options.weight))) stepMul = clamp(Number(options.weight), 0.3, 1);
   for (const [key, increase] of Object.entries(effect.increase ?? {})) {
+    if (key === 'smug' && type === 'task_progress' && !countsAsDone(options.proof)) continue;   // 12-24：得意要凭据，自己报做好了不涨
     if (!DRIVE_KEYS.includes(key)) continue;
     const current = Number(state.drives[key] ?? 0);
     const insecureMul = key === 'grieve' && isInsecure(state) ? 1.3 : 1;   // 10-03：安全感低的时候难过更容易涨
